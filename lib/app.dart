@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'core/constants/app_colors.dart';
 import 'core/network/api_client.dart';
 import 'features/auth/screens/login_screen.dart';
-import 'features/auth/screens/profile_screen.dart';
 import 'features/auth/services/auth_service.dart';
 import 'features/community/screens/feed_screen.dart';
+import 'features/navigation/screens/authenticated_shell.dart';
 
 class RestyleApp extends StatelessWidget {
   const RestyleApp({super.key});
@@ -75,7 +75,7 @@ class _AuthGateState extends State<AuthGate> {
         }
 
         if (snapshot.data == true) {
-          return const ProfileScreen();
+          return const AuthenticatedShell(initialIndex: 2);
         }
 
         return const LoginScreen();
