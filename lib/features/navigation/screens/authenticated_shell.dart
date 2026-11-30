@@ -20,23 +20,13 @@ class AuthenticatedShell extends StatefulWidget {
 }
 
 class _AuthenticatedShellState extends State<AuthenticatedShell> {
+  static const _pageCount = 5;
   late int _currentIndex;
-
-  static const _pages = <Widget>[
-    PlannerScreen(),
-    MixMatchScreen(),
-    ClosetScreen(),
-    SectionPlaceholderScreen(
-      title: 'Community',
-      icon: Icons.groups_rounded,
-    ),
-    ProfileScreen(),
-  ];
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex.clamp(0, _pages.length - 1).toInt();
+    _currentIndex = widget.initialIndex.clamp(0, _pageCount - 1).toInt();
   }
 
   @override
@@ -44,7 +34,16 @@ class _AuthenticatedShellState extends State<AuthenticatedShell> {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: _pages,
+        children: [
+          PlannerScreen(isActive: _currentIndex == 0),
+          const MixMatchScreen(),
+          const ClosetScreen(),
+          const SectionPlaceholderScreen(
+            title: 'Community',
+            icon: Icons.groups_rounded,
+          ),
+          const ProfileScreen(),
+        ],
       ),
       bottomNavigationBar: FloatingNavBar(
         currentIndex: _currentIndex,
