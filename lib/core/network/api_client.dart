@@ -90,6 +90,45 @@ class ApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> postMultipartData(
+    String url, {
+    required Map<String, dynamic> fields,
+    List<ApiUpload> files = const [],
+    bool authenticated = false,
+  }) async {
+    final request = http.MultipartRequest("POST", Uri.parse(url));
+    request.fields.addAll(
+      fields.map((key, value) => MapEntry(key, value.toString())),
+    );
+
+    if (authenticated) {
+      final token = await getToken();
+      if (token == null) {
+        throw Exception("Token tidak ditemukan. Silakan login.");
+      }
+      request.headers["Authorization"] = "Token $token";
+    }
+
+    for (final file in files) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          file.fieldName,
+          file.bytes,
+          filename: file.fileName,
+        ),
+      );
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+    final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(decoded is Map ? decoded["detail"]?.toString() ?? decoded.toString() : decoded.toString());
+    }
+    if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    throw Exception("Format respons API tidak sesuai.");
+  }
+
   Future<Map<String, dynamic>> patchMultipart(
     String url, {
     required Map<String, String> fields,
@@ -234,4 +273,11 @@ class ApiClient {
           : decoded.toString(),
     );
   }
+}
+
+class ApiUpload {
+  const ApiUpload({required this.fieldName, required this.fileName, required this.bytes});
+  final String fieldName;
+  final String fileName;
+  final Uint8List bytes;
 }
