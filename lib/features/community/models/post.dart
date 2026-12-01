@@ -1,11 +1,17 @@
-
 class CommunityPost {
   final int id;
   final String authorUsername;
   final String content;
   final int likesCount;
   final int commentsCount;
-  final DateTime createdAt;
+  final DateTime? createdAt;
+  final String? imageUrl;
+  final String? authorAvatarUrl;
+  final List<String> outfitTags;
+  final List<CommunityTaggedItem> taggedItems;
+  final bool isLiked;
+  final bool isSaved;
+  final int? authorId;
 
   const CommunityPost({
     required this.id,
@@ -14,16 +20,181 @@ class CommunityPost {
     required this.likesCount,
     required this.commentsCount,
     required this.createdAt,
+    this.imageUrl,
+    this.authorAvatarUrl,
+    this.outfitTags = const [],
+    this.taggedItems = const [],
+    this.isLiked = false,
+    this.isSaved = false,
+    this.authorId,
   });
 
   factory CommunityPost.fromJson(Map<String, dynamic> json) {
+    final tagValue =
+        json['outfit_tags'] ??
+        json['tags'] ??
+        json['tagged_items'] ??
+        json['clothing_items'];
+    final rawItems = json['tagged_items'];
+    final rawImages = json['images'];
+    final imageUrl = rawImages is List && rawImages.isNotEmpty
+        ? _toOptionalString(rawImages.first)
+        : _toOptionalString(
+            json['image_url'] ??
+                json['photo_url'] ??
+                json['image'] ??
+                json['photo'],
+          );
+
     return CommunityPost(
-      id: json['id'] as int,
-      authorUsername: json['author_username'] as String,
-      content: json['content'] as String,
-      likesCount: json['likes_count'] as int,
-      commentsCount: json['comments_count'] as int,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      id: _toInt(json['id']),
+      authorUsername:
+          (json['author_username'] ??
+                  (json['author'] is Map ? json['author']['username'] : null) ??
+                  '')
+              .toString(),
+      content: (json['content'] ?? json['caption'] ?? '').toString(),
+      likesCount: _toInt(json['likes_count'] ?? json['like_count']),
+      commentsCount: _toInt(json['comments_count'] ?? json['comment_count']),
+      createdAt: DateTime.tryParse(
+        (json['created_at'] ?? json['date_posted'] ?? '').toString(),
+      ),
+      imageUrl: imageUrl,
+      authorAvatarUrl: _toOptionalString(
+        json['author_avatar'] ??
+            json['author_avatar_url'] ??
+            (json['author'] is Map
+                ? json['author']['profile_picture'] ?? json['author']['avatar']
+                : null),
+      ),
+      outfitTags: _toTags(tagValue),
+      taggedItems: rawItems is List
+          ? rawItems
+                .whereType<Map>()
+                .map(
+                  (item) => CommunityTaggedItem.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList()
+          : const [],
+      isLiked: json['is_liked'] == true,
+      isSaved: json['is_saved'] == true,
+      authorId: _toNullableInt(json['author_id']),
+    );
+  }
+
+  static int _toInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static int? _toNullableInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  static String? _toOptionalString(dynamic value) {
+    if (value == null) return null;
+    if (value is Map) {
+      final nested = value['url'] ?? value['image_url'];
+      return nested?.toString();
+    }
+    final result = value.toString();
+    return result.isEmpty ? null : result;
+  }
+
+  static List<String> _toTags(dynamic value) {
+    if (value is! List) return const [];
+    return value
+        .map((tag) {
+          if (tag is Map) {
+            return (tag['name'] ?? tag['item_name'] ?? tag['title'] ?? '')
+                .toString();
+          }
+          return tag.toString();
+        })
+        .where((tag) => tag.isNotEmpty)
+        .toList();
+  }
+}
+
+class CommunityTaggedItem {
+  final int id;
+  final String name;
+  final String category;
+  final String color;
+  final String? photoUrl;
+
+  const CommunityTaggedItem({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.color,
+    this.photoUrl,
+  });
+
+  factory CommunityTaggedItem.fromJson(Map<String, dynamic> json) {
+    return CommunityTaggedItem(
+      id: CommunityPost._toInt(json['id']),
+      name: (json['name'] ?? '').toString(),
+      category: (json['category'] ?? json['category_key'] ?? '').toString(),
+      color: (json['color'] ?? json['color_key'] ?? '').toString(),
+      photoUrl: CommunityPost._toOptionalString(
+        json['photo_url'] ?? json['image_url'],
+      ),
+    );
+  }
+}
+
+class CommunityComment {
+  final int id;
+  final int postId;
+  final int? parentId;
+  final String authorUsername;
+  final String? authorAvatarUrl;
+  final String content;
+  final String? photoUrl;
+  final DateTime? createdAt;
+  final int likesCount;
+  final bool isLiked;
+  final List<CommunityComment> replies;
+
+  const CommunityComment({
+    required this.id,
+    required this.postId,
+    required this.authorUsername,
+    required this.content,
+    required this.likesCount,
+    this.parentId,
+    this.authorAvatarUrl,
+    this.photoUrl,
+    this.createdAt,
+    this.isLiked = false,
+    this.replies = const [],
+  });
+
+  factory CommunityComment.fromJson(Map<String, dynamic> json) {
+    return CommunityComment(
+      id: CommunityPost._toInt(json['id']),
+      postId: CommunityPost._toInt(json['post_id']),
+      parentId: CommunityPost._toNullableInt(json['parent_id']),
+      authorUsername: (json['author_username'] ?? '').toString(),
+      authorAvatarUrl: CommunityPost._toOptionalString(
+        json['author_avatar_url'],
+      ),
+      content: (json['content'] ?? '').toString(),
+      photoUrl: CommunityPost._toOptionalString(json['photo_url']),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()),
+      likesCount: CommunityPost._toInt(json['likes_count']),
+      isLiked: json['is_liked'] == true,
+      replies: (json['replies'] as List<dynamic>? ?? const [])
+          .map(
+            (reply) => CommunityComment.fromJson(
+              Map<String, dynamic>.from(reply as Map),
+            ),
+          )
+          .toList(),
     );
   }
 }
