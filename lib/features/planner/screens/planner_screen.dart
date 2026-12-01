@@ -1,18 +1,44 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../closet/models/clothing_item.dart';
+import '../../closet/services/closet_service.dart';
+import '../services/planner_location_service.dart';
+import '../services/planner_service.dart';
+
+part 'package:restyle_mobile/features/planner/widgets/planner_screen_widgets.dart';
+part 'package:restyle_mobile/features/planner/widgets/outfit_picker_sheet.dart';
+part 'package:restyle_mobile/features/planner/widgets/weather_location_picker.dart';
 
 /// First iteration of the mobile planner: weekly layout and visual foundation.
 class PlannerScreen extends StatefulWidget {
-  const PlannerScreen({super.key});
+  const PlannerScreen({this.isActive = true, super.key});
+
+  final bool isActive;
 
   @override
   State<PlannerScreen> createState() => _PlannerScreenState();
 }
 
 class _PlannerScreenState extends State<PlannerScreen> {
+  final PlannerService _plannerService = PlannerService();
+  final ClosetService _closetService = ClosetService();
+  final PlannerLocationService _locationService = PlannerLocationService();
   late DateTime _weekStart;
   late DateTime _selectedDate;
+  Map<String, Map<String, dynamic>> _weekSlots = {};
+  // Lazy initialization also survives hot reloads that add this state field.
+  late Map<int, ClothingItem> _itemsById = <int, ClothingItem>{};
+  Future<List<ClothingItem>>? _closetItemsFuture;
+  Map<String, dynamic>? _weatherLocation;
+  Map<String, dynamic>? _currentWeather;
+  bool _isLoadingWeather = false;
+  String? _weatherError;
+  bool _hasRequestedInitialGps = false;
+  bool _isLoadingWeek = true;
+  String? _weekError;
+  int _weekRequestId = 0;
 
   static const _weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
   static const _months = [
@@ -26,6 +52,20 @@ class _PlannerScreenState extends State<PlannerScreen> {
     _weekStart = _monday(DateTime.now());
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
+    _loadWeek();
+    if (widget.isActive) _requestInitialGps();
+  }
+
+  @override
+  void didUpdateWidget(covariant PlannerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) _requestInitialGps();
+  }
+
+  void _requestInitialGps() {
+    if (_hasRequestedInitialGps || _weatherLocation != null) return;
+    _hasRequestedInitialGps = true;
+    _loadCurrentDeviceLocation();
   }
 
   DateTime _monday(DateTime date) =>
@@ -40,6 +80,50 @@ class _PlannerScreenState extends State<PlannerScreen> {
         '${end.day} ${_months[end.month - 1]} ${end.year}';
   }
 
+  String _dateKey(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  Future<void> _loadWeek() async {
+    final requestId = ++_weekRequestId;
+    setState(() {
+      _isLoadingWeek = true;
+      _weekError = null;
+      _weekSlots = {};
+    });
+    try {
+      final results = await Future.wait<dynamic>([
+        _plannerService.getWeek(_weekStart),
+        _closetItemsFuture ??= _closetService.getItems(),
+      ]);
+      final response = results[0] as Map<String, dynamic>;
+      final items = results[1] as List<ClothingItem>;
+      final rawSlots = response['slots'];
+      final slots = <String, Map<String, dynamic>>{};
+      if (rawSlots is List) {
+        for (final rawSlot in rawSlots.whereType<Map>()) {
+          final slot = Map<String, dynamic>.from(rawSlot);
+          final date = slot['date']?.toString();
+          if (date != null) slots[date] = slot;
+        }
+      }
+      if (!mounted || requestId != _weekRequestId) return;
+      setState(() {
+        _weekSlots = slots;
+        _itemsById = {for (final item in items) item.id: item};
+        _isLoadingWeek = false;
+      });
+    } catch (error) {
+      if (!mounted || requestId != _weekRequestId) return;
+      _closetItemsFuture = null;
+      setState(() {
+        _weekError = error.toString().replaceFirst('Exception: ', '');
+        _isLoadingWeek = false;
+      });
+    }
+  }
+
   void _moveWeek(int offset) {
     final selectedWeekday =
         _selectedDate.difference(_weekStart).inDays.clamp(0, 6).toInt();
@@ -47,6 +131,117 @@ class _PlannerScreenState extends State<PlannerScreen> {
       _weekStart = _weekStart.add(Duration(days: 7 * offset));
       _selectedDate = _weekStart.add(Duration(days: selectedWeekday));
     });
+    _loadWeek();
+  }
+
+  String _selectedDateLabel() {
+    final weekday = _weekdays[_selectedDate.weekday - 1];
+    return '$weekday, ${_selectedDate.day} ${_months[_selectedDate.month - 1]}';
+  }
+
+  Future<void> _openOutfitPicker() async {
+    final rawPlan = _weekSlots[_dateKey(_selectedDate)]?['plan'];
+    final plan = rawPlan is Map ? Map<String, dynamic>.from(rawPlan) : null;
+    final rawOutfit = plan?['outfit'];
+    final outfit = rawOutfit is Map
+        ? Map<String, dynamic>.from(rawOutfit)
+        : null;
+    final currentOutfitId = (outfit?['id'] as num?)?.toInt();
+
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.orangeLinen,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _OutfitPickerSheet(
+        service: _plannerService,
+        date: _selectedDate,
+        dateLabel: _selectedDateLabel(),
+        currentOutfitId: currentOutfitId,
+        itemsById: _itemsById,
+        weatherLocation: _weatherLocation,
+        currentWeather: _currentWeather,
+        onPickLocation: _pickWeatherLocation,
+      ),
+    );
+    if (changed == true && mounted) _loadWeek();
+  }
+
+  Future<Map<String, dynamic>?> _pickWeatherLocation() async {
+    final location = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.orangeLinen,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _WeatherLocationPicker(
+        service: _plannerService,
+        locationService: _locationService,
+      ),
+    );
+    if (location == null || !mounted) return null;
+    await _applyWeatherLocation(location);
+    return location;
+  }
+
+  Future<void> _applyWeatherLocation(Map<String, dynamic> location) async {
+    setState(() {
+      _weatherLocation = location;
+      _currentWeather = null;
+    });
+    await _loadCurrentWeather();
+  }
+
+  Future<void> _loadCurrentDeviceLocation() async {
+    setState(() {
+      _isLoadingWeather = true;
+      _weatherError = null;
+    });
+    try {
+      final position = await _locationService.getCurrentPosition();
+      if (!mounted) return;
+      await _applyWeatherLocation({
+        'name': 'Lokasi saat ini',
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _weatherError = error.toString().replaceFirst('Exception: ', '');
+        _isLoadingWeather = false;
+      });
+    }
+  }
+
+  Future<void> _loadCurrentWeather() async {
+    final location = _weatherLocation;
+    if (location == null) return;
+    setState(() {
+      _isLoadingWeather = true;
+      _weatherError = null;
+    });
+    try {
+      final weather = await _plannerService.getCurrentWeather(
+        latitude: (location['latitude'] as num).toDouble(),
+        longitude: (location['longitude'] as num).toDouble(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _currentWeather = weather;
+        _weatherLocation = {...location, 'name': weather['location'] ?? location['name']};
+        _isLoadingWeather = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _weatherError = error.toString().replaceFirst('Exception: ', '');
+        _isLoadingWeather = false;
+      });
+    }
   }
 
   @override
@@ -83,7 +278,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            _WeatherPreview(),
+            _WeatherPreview(
+              location: _weatherLocation,
+              weather: _currentWeather,
+              isLoading: _isLoadingWeather,
+              error: _weatherError,
+              onChooseLocation: _pickWeatherLocation,
+              onRefresh: _loadCurrentWeather,
+              onUseGps: _loadCurrentDeviceLocation,
+            ),
             const SizedBox(height: 24),
             Row(
               children: [
@@ -115,6 +318,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 final date = _weekStart.add(Duration(days: index));
                 final isToday = date == todayKey;
                 final isSelected = index == safeSelectedIndex;
+                final slot = _weekSlots[_dateKey(date)];
+                final hasPlan = slot?['plan'] is Map;
                 return Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(right: index == 6 ? 0 : 4),
@@ -123,6 +328,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                       day: '${date.day}',
                       isToday: isToday,
                       isSelected: isSelected,
+                      hasPlan: hasPlan,
                       onTap: () => setState(() => _selectedDate = date),
                     ),
                   ),
@@ -140,7 +346,19 @@ class _PlannerScreenState extends State<PlannerScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const _SelectedDaySlot(),
+            if (_isLoadingWeek)
+              const _SelectedDaySlot.loading()
+            else if (_weekError != null)
+              _SelectedDaySlot.error(
+                message: _weekError!,
+                onRetry: _loadWeek,
+              )
+            else
+              _SelectedDaySlot(
+                slot: _weekSlots[_dateKey(_selectedDate)],
+                itemsById: _itemsById,
+                onTap: _openOutfitPicker,
+              ),
           ],
         ),
       ),
@@ -148,195 +366,4 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 }
 
-class _WeatherPreview extends StatelessWidget {
-  const _WeatherPreview();
 
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [AppColors.weatherSunnyStart, AppColors.weatherSunnyEnd],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.cloud_rounded, color: AppColors.whiteSolid, size: 38),
-            SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Cuaca saat ini',
-                    style: TextStyle(
-                      color: AppColors.whiteSolid,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Info cuaca, blm ada integrasinya',
-                    style: TextStyle(color: AppColors.whiteSolid, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-}
-
-class _WeekArrow extends StatelessWidget {
-  const _WeekArrow({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: AppColors.yellowPeachYellow,
-        shape: const CircleBorder(),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(icon, color: AppColors.azureSanMarino, size: 26),
-          ),
-        ),
-      );
-}
-
-class _DayTile extends StatelessWidget {
-  const _DayTile({
-    required this.weekday,
-    required this.day,
-    required this.isToday,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String weekday;
-  final String day;
-  final bool isToday;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 68,
-        child: Material(
-          color: AppColors.orangeLinen,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.azureSanMarino
-                    : AppColors.whiteSolid,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.azureSanMarino
-                      : AppColors.orangePearlBrush,
-                  width: isSelected ? 1.5 : 1,
-                ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    weekday,
-                    style: TextStyle(
-                      color: isSelected
-                          ? AppColors.whiteSolid
-                          : AppColors.azureDolphin,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Container(
-                    width: 27,
-                    height: 27,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isToday
-                          ? AppColors.yellowPeachYellow
-                          : AppColors.orangeLinenTransparent,
-                      shape: BoxShape.circle,
-                      border: isToday
-                          ? Border.all(color: AppColors.yellowPeachYellow)
-                          : null,
-                    ),
-                    child: Text(
-                      day,
-                      style: TextStyle(
-                        color: isToday
-                            ? AppColors.azureSanMarino
-                            : isSelected
-                                ? AppColors.whiteSolid
-                                : AppColors.azureMartinique,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
-class _SelectedDaySlot extends StatelessWidget {
-  const _SelectedDaySlot();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 174,
-        decoration: BoxDecoration(
-          color: AppColors.whiteSolid,
-          border: Border.all(
-            color: AppColors.azure57,
-            width: 1.5,
-          ),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.add_circle_outline_rounded,
-              color: AppColors.azurePoloBlue,
-              size: 40,
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Pilih outfit',
-              style: TextStyle(
-                color: AppColors.azureSanMarino,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Outfit untuk hari terpilih akan muncul di sini.',
-              style: TextStyle(
-                color: AppColors.azureDolphin,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      );
-}
