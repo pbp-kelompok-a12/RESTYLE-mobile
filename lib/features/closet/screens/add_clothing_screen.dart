@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/clothing_item.dart';
 import '../services/closet_service.dart';
+import '../utils/closet_image_url.dart';
 
 class AddClothingScreen extends StatelessWidget {
   const AddClothingScreen({super.key});
@@ -87,10 +87,7 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
     'Drizzle',
     'Thunderstorm',
   ];
-  static const _statuses = <String, String>{
-    'ready': 'Ready to Wear',
-    'washing': 'In the Wash',
-  };
+  static const _maxPhotoBytes = 10 * 1024 * 1024;
 
   final _formKey = GlobalKey<FormState>();
   final ImagePicker _imagePicker = ImagePicker();
@@ -99,7 +96,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
   Uint8List? _selectedImageBytes;
   bool _isPickingImage = false;
   bool _isSubmitting = false;
-  bool _isDeleting = false;
   String? _submitError;
   String? _photoError;
   String? _existingPhotoUrl;
@@ -111,7 +107,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
 
   String? _category;
   String? _color;
-  String _status = 'ready';
   DateTime? _datePurchased;
   final Set<String> _selectedStyles = {};
   final Set<String> _selectedSeasons = {};
@@ -129,28 +124,15 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
       _priceController.text = item.price?.toString() ?? '';
       _category = item.category;
       _color = item.color;
-      _status = item.status;
       _datePurchased = item.datePurchased;
       _selectedStyles.addAll(item.styles);
       _selectedSeasons.addAll(item.seasons);
       _selectedWeather.addAll(item.weather);
-      _existingPhotoUrl = _resolveExistingPhotoUrl(item);
+      _existingPhotoUrl = ClosetImageUrl.resolve(item);
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
       _recoverLostImage();
     }
-  }
-
-  String? _resolveExistingPhotoUrl(ClothingItem item) {
-    final value = item.photoUrl?.trim().isNotEmpty == true
-        ? item.photoUrl!.trim()
-        : item.photo?.trim();
-    if (value == null || value.isEmpty) return null;
-    final uri = Uri.tryParse(value);
-    if (uri == null) return null;
-    return uri.hasScheme
-        ? value
-        : Uri.parse(ApiConstants.baseUrl).resolve(value).toString();
   }
 
   Future<void> _recoverLostImage() async {
@@ -178,6 +160,9 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
     final bytes = await image.readAsBytes();
     if (bytes.isEmpty) {
       throw const FormatException('The selected image is empty.');
+    }
+    if (bytes.length > _maxPhotoBytes) {
+      throw const FormatException('Photo must be 10 MB or smaller.');
     }
     if (!mounted) return;
     setState(() {
@@ -222,20 +207,13 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
       );
       if (pickedImage == null) return;
 
-      final bytes = await pickedImage.readAsBytes();
-      if (bytes.isEmpty) {
-        throw const FormatException('The selected image is empty.');
-      }
+      await _loadSelectedImage(pickedImage);
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _selectedImage = pickedImage;
-        _selectedImageBytes = bytes;
-        _photoError = null;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _photoError = 'Gambar gagal dipilih atau dibaca. Silakan coba lagi.';
+        _photoError = error is FormatException
+            ? error.message
+            : 'Gambar gagal dipilih atau dibaca. Silakan coba lagi.';
       });
     } finally {
       if (mounted) setState(() => _isPickingImage = false);
@@ -395,7 +373,7 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
   }
 
   Future<void> _save() async {
-    if (_isSubmitting || _isDeleting || !_formKey.currentState!.validate()) {
+    if (_isSubmitting || !_formKey.currentState!.validate()) {
       return;
     }
 
@@ -473,56 +451,7 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
     }
   }
 
-  Future<void> _deleteItem() async {
-    final item = widget.item;
-    if (item == null || _isSubmitting || _isDeleting) return;
-
-    final shouldDelete = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete clothing item?'),
-        content: Text(
-          '“${item.name}” will be removed from your Digital Closet.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.redCherry),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (shouldDelete != true || !mounted) return;
-    setState(() {
-      _isDeleting = true;
-      _submitError = null;
-    });
-
-    try {
-      await _closetService.deleteItem(item.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Clothing item deleted.')));
-      Navigator.of(context).pop(true);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _submitError = error.toString().replaceFirst('Exception: ', '');
-      });
-    } finally {
-      if (mounted) setState(() => _isDeleting = false);
-    }
-  }
-
   String _label(String value) {
-    if (value == 'ready' || value == 'washing') return _statuses[value]!;
     return value[0].toUpperCase() + value.substring(1);
   }
 
@@ -754,16 +683,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                                 },
                               ),
                             ),
-                            if (widget.item == null)
-                              SizedBox(
-                                width: fieldWidth,
-                                child: _dropdown(
-                                  'Status',
-                                  _status,
-                                  _statuses.keys.toList(),
-                                  (value) => setState(() => _status = value!),
-                                ),
-                              ),
                             SizedBox(
                               width: fieldWidth,
                               child: _textField(
@@ -811,11 +730,16 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                                     return null;
                                   }
                                   final price = int.tryParse(value);
-                                  return price == null
-                                      ? 'Enter a whole number'
-                                      : price < 0
-                                      ? 'Price cannot be negative'
-                                      : null;
+                                  if (price == null) {
+                                    return 'Enter a whole number';
+                                  }
+                                  if (price < 0) {
+                                    return 'Price cannot be negative';
+                                  }
+                                  if (price > 2147483647) {
+                                    return 'Price exceeds the supported limit';
+                                  }
+                                  return null;
                                 },
                               ),
                             ),
@@ -905,38 +829,8 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                           spacing: 12,
                           runSpacing: 10,
                           children: [
-                            if (widget.item != null)
-                              OutlinedButton.icon(
-                                onPressed: _isSubmitting || _isDeleting
-                                    ? null
-                                    : _deleteItem,
-                                icon: _isDeleting
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: AppColors.redCherry,
-                                        ),
-                                      )
-                                    : const Icon(Icons.delete_outline),
-                                label: Text(
-                                  _isDeleting ? 'Deleting…' : 'Delete',
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.redCherry,
-                                  side: const BorderSide(
-                                    color: AppColors.redCherry,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 14,
-                                  ),
-                                  shape: const StadiumBorder(),
-                                ),
-                              ),
                             OutlinedButton(
-                              onPressed: _isSubmitting || _isDeleting
+                              onPressed: _isSubmitting
                                   ? null
                                   : () => Navigator.of(context).maybePop(),
                               style: OutlinedButton.styleFrom(
@@ -953,9 +847,7 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                               child: const Text('Cancel'),
                             ),
                             FilledButton(
-                              onPressed: _isSubmitting || _isDeleting
-                                  ? null
-                                  : _save,
+                              onPressed: _isSubmitting ? null : _save,
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.azureSanMarino,
                                 foregroundColor: AppColors.whiteSolid,

@@ -71,12 +71,21 @@ class _ClosetScreenState extends State<ClosetScreen> {
     final deleted = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => ClosetItemDetailScreen(item: item)),
     );
-    if (!mounted || deleted != true) return;
-    await _loadItems(showLoading: false);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"${item.name}" was removed from your closet.')),
-    );
+    await _loadItems(showLoading: false);
+    if (deleted == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"${item.name}" was removed from your closet.')),
+      );
+    }
+  }
+
+  Future<void> _openAddItem() async {
+    final added = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const AddClothingScreen()));
+    if (!mounted || added != true) return;
+    await _loadItems(showLoading: false);
   }
 
   Future<void> _openFilterSheet() async {
@@ -110,9 +119,7 @@ class _ClosetScreenState extends State<ClosetScreen> {
         backgroundColor: AppColors.orangeLinen,
         actions: [
           IconButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AddClothingScreen()),
-            ),
+            onPressed: _openAddItem,
             icon: const Icon(Icons.add_rounded),
             tooltip: 'Add clothing',
           ),

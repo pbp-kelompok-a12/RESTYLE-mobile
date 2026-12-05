@@ -5,6 +5,7 @@ import '../models/clothing_item.dart';
 import '../services/closet_service.dart';
 import '../utils/closet_image_url.dart';
 import '../widgets/closet_item_detail_content.dart';
+import 'edit_clothing_screen.dart';
 
 class ClosetItemDetailScreen extends StatefulWidget {
   const ClosetItemDetailScreen({required this.item, super.key});
@@ -17,7 +18,34 @@ class ClosetItemDetailScreen extends StatefulWidget {
 
 class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
   final ClosetService _closetService = ClosetService();
+  late ClothingItem _item;
   bool _isDeleting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _item = widget.item;
+  }
+
+  Future<void> _openEdit() async {
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => EditClothingScreen(item: _item)),
+    );
+    if (updated != true || !mounted) return;
+
+    try {
+      final refreshed = await _closetService.getItem(_item.id);
+      if (mounted) setState(() => _item = refreshed);
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().replaceFirst('Exception: ', '');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Saved, but could not refresh details: $message'),
+        ),
+      );
+    }
+  }
 
   Future<void> _confirmDelete() async {
     final confirmed = await showDialog<bool>(
@@ -26,7 +54,7 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
         backgroundColor: AppColors.orangeLinen,
         title: const Text('Delete this item?'),
         content: Text(
-          '"${widget.item.name}" will be removed from your closet. This action cannot be undone.',
+          '"${_item.name}" will be removed from your closet. This action cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -51,7 +79,7 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
   Future<void> _deleteItem() async {
     setState(() => _isDeleting = true);
     try {
-      await _closetService.deleteItem(widget.item.id);
+      await _closetService.deleteItem(_item.id);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -72,14 +100,21 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
       appBar: AppBar(
         title: const Text('Clothing details'),
         backgroundColor: AppColors.orangeLinen,
+        actions: [
+          IconButton(
+            onPressed: _isDeleting ? null : _openEdit,
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Edit clothing',
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,
         child: Stack(
           children: [
             ClosetItemDetailContent(
-              item: widget.item,
-              imageUrl: ClosetImageUrl.resolve(widget.item),
+              item: _item,
+              imageUrl: ClosetImageUrl.resolve(_item),
             ),
             if (_isDeleting)
               const Positioned.fill(
