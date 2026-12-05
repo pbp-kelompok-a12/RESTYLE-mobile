@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/closet_filters.dart';
 import '../models/clothing_item.dart';
 import '../services/closet_service.dart';
-import '../widgets/closet_category_chips.dart';
-import '../widgets/closet_filter_button.dart';
+import '../utils/closet_image_url.dart';
 import '../widgets/closet_filter_sheet.dart';
 import '../widgets/closet_item_card.dart';
+import '../widgets/closet_list_header.dart';
 import '../widgets/closet_list_states.dart';
-import '../widgets/closet_search_field.dart';
 import 'add_clothing_screen.dart';
-import 'edit_clothing_screen.dart';
+import 'closet_item_detail_screen.dart';
 
 class ClosetScreen extends StatefulWidget {
   const ClosetScreen({super.key});
@@ -69,12 +67,16 @@ class _ClosetScreenState extends State<ClosetScreen> {
     }
   }
 
-  Future<void> _openEditItem(ClothingItem item) async {
-    final updated = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => EditClothingScreen(item: item)),
+  Future<void> _openItem(ClothingItem item) async {
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => ClosetItemDetailScreen(item: item)),
     );
-    if (!mounted || updated != true) return;
+    if (!mounted || deleted != true) return;
     await _loadItems(showLoading: false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"${item.name}" was removed from your closet.')),
+    );
   }
 
   Future<void> _openFilterSheet() async {
@@ -97,17 +99,6 @@ class _ClosetScreenState extends State<ClosetScreen> {
   void _clearFilters() {
     _searchController.clear();
     setState(() => _filters = const ClosetFilters());
-  }
-
-  String? _resolveImageUrl(ClothingItem item) {
-    final value = item.photoUrl?.trim().isNotEmpty == true
-        ? item.photoUrl!.trim()
-        : item.photo?.trim();
-    if (value == null || value.isEmpty) return null;
-    final uri = Uri.tryParse(value);
-    if (uri == null) return null;
-    if (uri.hasScheme) return value;
-    return Uri.parse(ApiConstants.baseUrl).resolve(value).toString();
   }
 
   @override
@@ -175,31 +166,36 @@ class _ClosetScreenState extends State<ClosetScreen> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: _buildHeader(visibleItems.length),
-            ),
+          SliverToBoxAdapter(
+            child: hasItems
+                ? ClosetListHeader(
+                    itemCount: _items.length,
+                    shownCount: visibleItems.length,
+                    filters: _filters,
+                    searchController: _searchController,
+                    onSearchChanged: _setSearch,
+                    onCategorySelected: (category) => setState(() {
+                      _filters = _filters.copyWith(
+                        category: category,
+                        clearCategory: category == null,
+                      );
+                    }),
+                    onFilterPressed: _openFilterSheet,
+                  )
+                : const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 18, 20, 0),
+                    child: Text(
+                      'Welcome to your closet!',
+                      style: TextStyle(
+                        color: AppColors.azureSanMarino,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
           ),
           if (hasItems) ...[
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-              sliver: SliverToBoxAdapter(child: _buildSearchAndFilter()),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              sliver: SliverToBoxAdapter(
-                child: ClosetCategoryChips(
-                  selectedCategory: _filters.category,
-                  onSelected: (category) => setState(() {
-                    _filters = _filters.copyWith(
-                      category: category,
-                      clearCategory: category == null,
-                    );
-                  }),
-                ),
-              ),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 10)),
           ],
           if (!hasItems)
             const SliverFillRemaining(
@@ -247,79 +243,14 @@ class _ClosetScreenState extends State<ClosetScreen> {
                   final item = visibleItems[index];
                   return ClosetItemCard(
                     item: item,
-                    imageUrl: _resolveImageUrl(item),
-                    onTap: () => _openEditItem(item),
+                    imageUrl: ClosetImageUrl.resolve(item),
+                    onTap: () => _openItem(item),
                   );
                 }, childCount: visibleItems.length),
               ),
             ),
         ],
       ),
-    );
-  }
-
-  Widget _buildHeader(int shownCount) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        RichText(
-          text: const TextSpan(
-            style: TextStyle(
-              color: AppColors.azureSanMarino,
-              fontSize: 25,
-              fontWeight: FontWeight.w700,
-            ),
-            children: [
-              TextSpan(text: 'Welcome to your\n'),
-              TextSpan(
-                text: 'closet!',
-                style: TextStyle(
-                  color: AppColors.azureSanMarino,
-                  backgroundColor: AppColors.yellowPeachYellow,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.yellowPeachYellow,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-            child: Text(
-              _filters.hasActiveFilters
-                  ? '$shownCount of ${_items.length} items'
-                  : '${_items.length} ${_items.length == 1 ? 'item' : 'items'}',
-              style: const TextStyle(
-                color: AppColors.azureSanMarino,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSearchAndFilter() {
-    return Row(
-      children: [
-        Expanded(
-          child: ClosetSearchField(
-            controller: _searchController,
-            onChanged: _setSearch,
-          ),
-        ),
-        const SizedBox(width: 8),
-        ClosetFilterButton(
-          selectedCount: _filters.selectedFilterCount,
-          onPressed: _openFilterSheet,
-        ),
-      ],
     );
   }
 

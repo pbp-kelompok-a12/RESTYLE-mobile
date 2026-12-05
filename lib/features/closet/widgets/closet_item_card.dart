@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../models/clothing_item.dart';
+import 'closet_photo.dart';
 
 class ClosetItemCard extends StatelessWidget {
   const ClosetItemCard({
@@ -42,17 +43,7 @@ class ClosetItemCard extends StatelessWidget {
               Expanded(
                 child: SizedBox(
                   width: double.infinity,
-                  child: imageUrl == null
-                      ? const _PhotoFallback()
-                      : Image.network(
-                          imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const _PhotoFallback(),
-                          loadingBuilder: (_, child, progress) =>
-                              progress == null
-                              ? child
-                              : const _PhotoFallback(isLoading: true),
-                        ),
+                  child: ClosetPhoto(imageUrl: imageUrl),
                 ),
               ),
               Padding(
@@ -123,31 +114,5 @@ class ClosetItemCard extends StatelessWidget {
     return parsed == null
         ? AppColors.orangePearlBrush
         : Color(0xFF000000 | parsed);
-  }
-}
-
-class _PhotoFallback extends StatelessWidget {
-  const _PhotoFallback({this.isLoading = false});
-
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.orangePearlBrush.withValues(alpha: 0.45),
-      child: Center(
-        child: isLoading
-            ? const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(
-                Icons.checkroom_rounded,
-                size: 42,
-                color: AppColors.azure57,
-              ),
-      ),
-    );
   }
 }
