@@ -10,6 +10,6 @@ class ApiConstants {
   static const String logout = '$baseUrl/api/auth/logout/';
   static const String profile = '$baseUrl/api/auth/profile/';
   static const String closet = '$baseUrl/api/closet/';
-
+  static const String mixmatch = '$baseUrl/api/mixmatch/';
   static const String planner = '$baseUrl/api/planner/';
 }
