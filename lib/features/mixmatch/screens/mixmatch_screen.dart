@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -24,6 +26,7 @@ class MixMatchScreen extends StatefulWidget {
 
 class _MixMatchScreenState extends State<MixMatchScreen> {
   final _service = MixmatchService();
+  final _rng = Random();
 
   List<ClothingItem> _closet = [];
   final Map<String, ClothingItem> _selected = {};
@@ -50,9 +53,7 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
 
       if (!mounted) return;
 
-      setState(() {
-        _closet = closet;
-      });
+      setState(() => _closet = closet);
     } catch (e) {
       if (mounted) {
         setState(() => _error = e.toString());
@@ -89,6 +90,41 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
           _selected.remove(item.category);
         } else {
           _selected[item.category] = item;
+        }
+      }
+    });
+  }
+
+  void _reset() {
+    setState(() {
+      _selected.clear();
+      _accessories.clear();
+      _filter = 'all';
+    });
+  }
+
+  void _shuffle() {
+    final ready = _closet.where((item) => item.status == 'ready').toList();
+
+    if (ready.isEmpty) {
+      _notify('No ready-to-wear items in your closet.');
+      return;
+    }
+
+    setState(() {
+      _selected.clear();
+      _accessories.clear();
+
+      for (final slot in _slots.keys) {
+        final options = ready.where((item) => item.category == slot).toList();
+
+        if (options.isEmpty) continue;
+
+        if (slot == 'accessories') {
+          options.shuffle(_rng);
+          _accessories.addAll(options.take(min(2, options.length)));
+        } else {
+          _selected[slot] = options[_rng.nextInt(options.length)];
         }
       }
     });
@@ -205,8 +241,8 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: AppColors.azureSanMarino,
-              fontSize: 20,
               fontWeight: FontWeight.bold,
+              fontSize: 20,
             ),
           ),
           const SizedBox(height: 14),
@@ -348,6 +384,169 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     );
   }
 
+  Future<void> _pickSlot(String slot) async {
+    final options = _closet
+        .where((item) => item.category == slot && item.status == 'ready')
+        .toList();
+
+    if (options.isEmpty) {
+      _notify('No ready-to-wear ${_slots[slot]} in your closet.');
+      return;
+    }
+
+    final choice = await showModalBottomSheet<ClothingItem>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.orangeLinen,
+      builder: (context) => SafeArea(
+        child: ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Choose ${_slots[slot]}',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            for (final item in options)
+              ListTile(
+                leading: SizedBox(width: 54, child: _photo(item)),
+                title: Text(item.name),
+                onTap: () => Navigator.pop(context, item),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (choice != null && mounted) {
+      _choose(choice);
+    }
+  }
+
+  Widget _slotsPanel() {
+    return _panel(
+      'Outfit builder',
+      Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton.icon(
+                onPressed: _shuffle,
+                icon: const Icon(Icons.shuffle),
+                label: const Text('Shuffle'),
+              ),
+              TextButton.icon(
+                onPressed: _reset,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reset'),
+              ),
+            ],
+          ),
+          GridView.count(
+            crossAxisCount: 2,
+            childAspectRatio: 1.18,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              for (final entry in _slots.entries)
+                _slotTile(entry.key, entry.value),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Style tip: Layer your favorite pieces '
+            'to complete your look!',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _slotTile(String key, String label) {
+    final accessoryMode = key == 'accessories';
+    final selected = accessoryMode ? null : _selected[key];
+
+    final filled = accessoryMode ? _accessories.isNotEmpty : selected != null;
+
+    return InkWell(
+      onTap: () => _pickSlot(key),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.azureStBlue),
+          borderRadius: BorderRadius.circular(16),
+          color: AppColors.whiteSolid,
+        ),
+        child: Column(
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.azureSanMarino,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Expanded(
+              child: filled
+                  ? accessoryMode
+                        ? ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              for (final item in _accessories)
+                                SizedBox(
+                                  width: 64,
+                                  child: Column(
+                                    children: [
+                                      Expanded(child: _photo(item)),
+                                      Text(
+                                        item.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 9),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          )
+                        : _photo(selected!)
+                  : const Center(
+                      child: Icon(
+                        Icons.add_circle_outline,
+                        color: AppColors.azure57,
+                        size: 34,
+                      ),
+                    ),
+            ),
+            if (filled)
+              Align(
+                alignment: Alignment.centerRight,
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      if (accessoryMode) {
+                        _accessories.clear();
+                      } else {
+                        _selected.remove(key);
+                      }
+                    });
+                  },
+                  child: const Icon(Icons.close, size: 17),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -389,15 +588,7 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final closet = _closetPanel();
-
-                      final builder = _panel(
-                        'Outfit builder',
-                        Text(
-                          'Selected items: '
-                          '${_selected.length + _accessories.length}',
-                          textAlign: TextAlign.center,
-                        ),
-                      );
+                      final builder = _slotsPanel();
 
                       final details = _panel(
                         'Outfit details',
