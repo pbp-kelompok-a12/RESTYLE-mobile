@@ -1,3 +1,4 @@
+import '../../community/screens/feed_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../../auth/screens/profile_screen.dart';
@@ -5,7 +6,6 @@ import '../../closet/screens/closet_screen.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../../mixmatch/screens/mixmatch_screen.dart';
 import '../../planner/screens/planner_screen.dart';
-import 'section_placeholder_screen.dart';
 
 class AuthenticatedShell extends StatefulWidget {
   const AuthenticatedShell({
@@ -38,10 +38,7 @@ class _AuthenticatedShellState extends State<AuthenticatedShell> {
           PlannerScreen(isActive: _currentIndex == 0),
           const MixMatchScreen(),
           const ClosetScreen(),
-          const SectionPlaceholderScreen(
-            title: 'Community',
-            icon: Icons.groups_rounded,
-          ),
+          const FeedScreen(),          
           const ProfileScreen(),
         ],
       ),
