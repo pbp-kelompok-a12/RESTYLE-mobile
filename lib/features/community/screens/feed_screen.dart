@@ -895,6 +895,7 @@ class _PostCardState extends State<_PostCard> {
                           (item) => _OutfitTag(
                             label: item.name,
                             imageUrl: item.photoUrl,
+                            onTap: () => _showTaggedItemDetail(context, item),
                           ),
                         )
                         .toList()
@@ -1039,58 +1040,176 @@ class _Avatar extends StatelessWidget {
 }
 
 class _OutfitTag extends StatelessWidget {
-  const _OutfitTag({required this.label, this.imageUrl});
+  const _OutfitTag({required this.label, this.imageUrl, this.onTap});
 
   final String label;
   final String? imageUrl;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-      decoration: BoxDecoration(
-        color: AppColors.orangeLinen,
-        border: Border.all(color: AppColors.orangePearlBrush),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (imageUrl != null && imageUrl!.isNotEmpty)
-            ClipOval(
-              child: Image.network(
-                imageUrl!,
-                width: 28,
-                height: 28,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+        decoration: BoxDecoration(
+          color: AppColors.orangeLinen,
+          border: Border.all(color: AppColors.orangePearlBrush),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (imageUrl != null && imageUrl!.isNotEmpty)
+              ClipOval(
+                child: Image.network(
+                  imageUrl!,
                   width: 28,
                   height: 28,
-                  child: Icon(Icons.checkroom_rounded, size: 16),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: Icon(Icons.checkroom_rounded, size: 16),
+                  ),
+                ),
+              )
+            else
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                child: Icon(
+                  Icons.checkroom_rounded,
+                  size: 18,
+                  color: AppColors.azureSanMarino,
                 ),
               ),
-            )
-          else
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              child: Icon(
-                Icons.checkroom_rounded,
-                size: 18,
-                color: AppColors.azureSanMarino,
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.azureMartinique,
+                fontSize: 13,
               ),
             ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.azureMartinique,
-              fontSize: 13,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+void _showTaggedItemDetail(BuildContext context, CommunityTaggedItem item) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) {
+      return SafeArea(
+        child: FractionallySizedBox(
+          heightFactor: 0.82,
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFFFAF4),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Outfit Details',
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (item.photoUrl != null && item.photoUrl!.isNotEmpty)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Image.network(
+                        item.photoUrl!,
+                        width: double.infinity,
+                        height: 250,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const SizedBox(
+                          height: 180,
+                          child: Center(child: Icon(Icons.image_not_supported)),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 20),
+                  Text(
+                    item.name,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF382849),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _detailRow('Category', item.category),
+                  _detailRow('Color', item.color),
+                  _detailRow('Material', item.material),
+                  _detailRow(
+                    'Style',
+                    item.styles.isEmpty ? '-' : item.styles.join(', '),
+                  ),
+                  _detailRow('Store', item.store),
+                  _detailRow('Link', item.purchaseLink),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Wishlist integration will be available here.',
+                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Widget _detailRow(String label, String value) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 110,
+          child: Text(
+            label,
+            style: const TextStyle(color: Color(0xFF786A84), fontSize: 15),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value.isEmpty ? '-' : value,
+            style: const TextStyle(
+              color: Color(0xFF382849),
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ImagePlaceholder extends StatelessWidget {

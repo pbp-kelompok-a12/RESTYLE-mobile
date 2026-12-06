@@ -45,9 +45,14 @@ class CommunityService {
           )
           .toList();
     } catch (error) {
-      // PWS may still serve the existing read-only feed before the additive
-      // mobile API routes are deployed. Limit fallback to the For You feed.
-      if (tab != 'for-you' || !error.toString().contains('HTTP 404')) {
+      final errorMessage = error.toString();
+
+      final isEndpointUnavailable =
+          errorMessage.contains('HTTP 404') ||
+          errorMessage.contains('Unexpected token') ||
+          errorMessage.contains('not valid JSON');
+
+      if (tab != 'for-you' || !isEndpointUnavailable) {
         rethrow;
       }
       _mobileApiAvailable = false;

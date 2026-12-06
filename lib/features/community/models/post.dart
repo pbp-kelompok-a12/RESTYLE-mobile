@@ -124,6 +124,10 @@ class CommunityTaggedItem {
   final String name;
   final String category;
   final String color;
+  final String material;
+  final List<String> styles;
+  final String store;
+  final String purchaseLink;
   final String? photoUrl;
 
   const CommunityTaggedItem({
@@ -131,15 +135,27 @@ class CommunityTaggedItem {
     required this.name,
     required this.category,
     required this.color,
+    this.material = '',
+    this.styles = const [],
+    this.store = '',
+    this.purchaseLink = '',
     this.photoUrl,
   });
 
   factory CommunityTaggedItem.fromJson(Map<String, dynamic> json) {
+    final rawStyles = json['styles'];
+
     return CommunityTaggedItem(
       id: CommunityPost._toInt(json['id']),
       name: (json['name'] ?? '').toString(),
       category: (json['category'] ?? json['category_key'] ?? '').toString(),
       color: (json['color'] ?? json['color_key'] ?? '').toString(),
+      material: (json['material'] ?? '').toString(),
+      styles: rawStyles is List
+          ? rawStyles.map((value) => value.toString()).toList()
+          : const [],
+      store: (json['store'] ?? '').toString(),
+      purchaseLink: (json['purchase_link'] ?? '').toString(),
       photoUrl: CommunityPost._toOptionalString(
         json['photo_url'] ?? json['image_url'],
       ),
