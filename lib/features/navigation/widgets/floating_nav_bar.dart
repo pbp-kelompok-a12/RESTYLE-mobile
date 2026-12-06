@@ -16,6 +16,7 @@ class FloatingNavBar extends StatelessWidget {
     Icons.calendar_month_rounded,
     Icons.auto_awesome_rounded,
     Icons.checkroom_rounded,
+    Icons.favorite_rounded,
     Icons.groups_rounded,
     Icons.person_rounded,
   ];
@@ -24,14 +25,15 @@ class FloatingNavBar extends StatelessWidget {
     'Planner',
     'Mixmatch',
     'Closet',
+    'Wishlist',
     'Community',
     'Profile',
   ];
 
-  static const double _barPadding = 14;
-  static const double _gap = 8;
-  static const double _itemHeight = 56;
-  static const double _activeRatio = 1.7; // lebar aktif = 1.7x lebar non-aktif
+  static const double _barPadding = 12;
+  static const double _gap = 6;
+  static const double _itemHeight = 54;
+  static const double _activeRatio = 1.55;
 
   @override
   Widget build(BuildContext context) {
@@ -59,8 +61,7 @@ class FloatingNavBar extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final count = _icons.length;
-                  final available =
-                      constraints.maxWidth - _gap * (count - 1);
+                  final available = constraints.maxWidth - _gap * (count - 1);
                   final itemWidth = available / (count - 1 + _activeRatio);
                   final activeWidth = itemWidth * _activeRatio;
 
@@ -96,7 +97,7 @@ class FloatingNavBar extends StatelessWidget {
                                 ),
                                 child: Icon(
                                   _icons[index],
-                                  size: 28,
+                                  size: 26,
                                   color: isActive
                                       ? AppColors.azureMartinique
                                       : AppColors.whiteSolid,
