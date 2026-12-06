@@ -4,9 +4,15 @@ import '../../../core/constants/app_colors.dart';
 import '../services/auth_service.dart';
 import '../widgets/restyle_auth_shell.dart';
 import 'login_screen.dart';
+import 'style_quiz_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({
+    this.quizResult,
+    super.key,
+  });
+
+  final StyleQuizResult? quizResult;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -34,11 +40,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
+      final username = _usernameController.text.trim();
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
+
       await _authService.register(
-        username: _usernameController.text.trim(),
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
+        username: username,
+        email: email,
+        password: password,
       );
+
+      // Jika user mengisi Style Quiz sebelum daftar, simpan hasil persona ke profilnya
+      if (widget.quizResult != null) {
+        await _authService.login(
+          username: username,
+          password: password,
+        );
+        await _authService.updateProfile(
+          stylePersona: widget.quizResult!.stylePersona,
+          preferredStyle: widget.quizResult!.preferredStyle,
+          consciousShoppingPriority:
+              widget.quizResult!.consciousShoppingPriority,
+          wardrobeGoal: widget.quizResult!.wardrobeGoal,
+        );
+        await _authService.logout();
+      }
 
       if (!mounted) return;
 
@@ -109,6 +135,43 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.quizResult != null) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.yellowPeachYellow.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.azureMartinique,
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 18,
+                      color: AppColors.azureSanMarino,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Persona: ${widget.quizResult!.stylePersona}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.azureMartinique,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const Text(
               'Username',
               style: TextStyle(

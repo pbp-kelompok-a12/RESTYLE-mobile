@@ -4,7 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../navigation/screens/authenticated_shell.dart';
 import '../services/auth_service.dart';
 import '../widgets/restyle_auth_shell.dart';
-import 'register_screen.dart';
+import 'style_quiz_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -211,7 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const RegisterScreen(),
+                  builder: (_) => const StyleQuizScreen(),
                 ),
               );
             },

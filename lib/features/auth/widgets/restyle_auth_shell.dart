@@ -35,6 +35,17 @@ class RestyleAuthShell extends StatelessWidget {
                   final isWide = constraints.maxWidth >= 680;
                   return Container(
                     decoration: BoxDecoration(
+                      gradient: isWide
+                          ? const LinearGradient(
+                              stops: [0.0, 0.476, 0.476, 1.0],
+                              colors: [
+                                AppColors.azureSanMarino,
+                                AppColors.azureSanMarino,
+                                AppColors.whiteSolid,
+                                AppColors.whiteSolid,
+                              ],
+                            )
+                          : null,
                       color: AppColors.whiteSolid,
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
@@ -51,25 +62,25 @@ class RestyleAuthShell extends StatelessWidget {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: isWide
-                        ? IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  flex: 10,
-                                  child: _buildMascotPanel(isWide: true),
-                                ),
-                                Expanded(
-                                  flex: 11,
-                                  child: _buildFormPanel(),
-                                ),
-                              ],
-                            ),
+                        ? Row(
+                            children: [
+                              Expanded(
+                                flex: 10,
+                                child: _buildMascotPanel(isWide: true),
+                              ),
+                              Expanded(
+                                flex: 11,
+                                child: _buildFormPanel(),
+                              ),
+                            ],
                           )
                         : Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _buildMascotPanel(isWide: false),
+                              Container(
+                                color: AppColors.azureSanMarino,
+                                child: _buildMascotPanel(isWide: false),
+                              ),
                               _buildFormPanel(),
                             ],
                           ),
@@ -84,8 +95,7 @@ class RestyleAuthShell extends StatelessWidget {
   }
 
   Widget _buildMascotPanel({required bool isWide}) {
-    return Container(
-      color: AppColors.azureSanMarino,
+    return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: 24,
         vertical: isWide ? 36 : 24,
@@ -181,7 +191,7 @@ class RestyleAuthShell extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
