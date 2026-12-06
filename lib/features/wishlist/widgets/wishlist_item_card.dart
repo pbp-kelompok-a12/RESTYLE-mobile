@@ -56,7 +56,7 @@ class WishlistItemCard extends StatelessWidget {
                         ? Image.network(
                             item.photoUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _fallbackChameleon(),
+                            errorBuilder: (_, _, _) => _fallbackChameleon(),
                           )
                         : _fallbackChameleon(),
                   ),
@@ -225,7 +225,7 @@ class WishlistItemCard extends StatelessWidget {
         width: 68,
         height: 68,
         fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => const Icon(
+        errorBuilder: (_, _, _) => const Icon(
           Icons.shopping_bag_outlined,
           size: 40,
           color: AppColors.azureSanMarino,

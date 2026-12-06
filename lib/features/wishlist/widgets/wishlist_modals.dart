@@ -356,7 +356,7 @@ class _WishlistFormModalState extends State<WishlistFormModal> {
 
             _label('Material'),
             DropdownButtonFormField<String>(
-              value: _materials.contains(_selectedMaterial)
+              initialValue: _materials.contains(_selectedMaterial)
                   ? _selectedMaterial
                   : '',
               decoration: _inputDecoration('Select material'),
