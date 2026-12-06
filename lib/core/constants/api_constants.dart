@@ -1,4 +1,3 @@
-
 class ApiConstants {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -12,4 +11,5 @@ class ApiConstants {
   static const String closet = '$baseUrl/api/closet/';
   static const String mixmatch = '$baseUrl/api/mixmatch/';
   static const String planner = '$baseUrl/api/planner/';
+  static const String wishlist = '$baseUrl/api/wishlist/';
 }
