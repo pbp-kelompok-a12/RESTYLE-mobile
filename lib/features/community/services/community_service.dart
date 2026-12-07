@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../models/post.dart';
+import '../models/community_user.dart';
 
 class CommunityPostDetail {
   const CommunityPostDetail({required this.post, required this.comments});
@@ -192,6 +193,50 @@ class CommunityService {
     return response['active'] == true;
   }
 
+  Future<void> updateComment({
+    required int commentId,
+    required String content,
+    List<int>? taggedItemIds,
+    Uint8List? photoBytes,
+    String? photoName,
+    bool removePhoto = false,
+  }) async {
+    final fields = <String, dynamic>{
+      'content': content,
+      'remove_photo': removePhoto,
+    };
+
+    if (taggedItemIds != null) {
+      fields['tagged_items'] = jsonEncode(taggedItemIds);
+    }
+
+    final url = _uri('comments/$commentId/').toString();
+
+    if (photoBytes != null) {
+      await _apiClient.patchMultipartData(
+        url,
+        fields: fields,
+        files: [
+          ApiUpload(
+            fieldName: 'photo',
+            fileName: photoName ?? 'community-reply.jpg',
+            bytes: photoBytes,
+          ),
+        ],
+        authenticated: true,
+      );
+    } else {
+      await _apiClient.patch(url, body: fields, authenticated: true);
+    }
+  }
+
+  Future<void> deleteComment(int commentId) async {
+    await _apiClient.delete(
+      _uri('comments/$commentId/').toString(),
+      authenticated: true,
+    );
+  }
+
   Future<bool> toggleCommentLike(int commentId) async {
     final response = await _apiClient.post(
       _uri('comments/$commentId/like/').toString(),
@@ -239,6 +284,38 @@ class CommunityService {
         authenticated: true,
       );
     }
+  }
+
+  Future<List<CommunityUser>> getFollowers(String username) async {
+    final response = await _apiClient.get(
+      _uri('users/${Uri.encodeComponent(username)}/followers/').toString(),
+      authenticated: true,
+    );
+
+    final users = response['users'] as List<dynamic>? ?? [];
+
+    return users
+        .map(
+          (user) =>
+              CommunityUser.fromJson(Map<String, dynamic>.from(user as Map)),
+        )
+        .toList();
+  }
+
+  Future<List<CommunityUser>> getFollowing(String username) async {
+    final response = await _apiClient.get(
+      _uri('users/${Uri.encodeComponent(username)}/following/').toString(),
+      authenticated: true,
+    );
+
+    final users = response['users'] as List<dynamic>? ?? [];
+
+    return users
+        .map(
+          (user) =>
+              CommunityUser.fromJson(Map<String, dynamic>.from(user as Map)),
+        )
+        .toList();
   }
 
   Future<void> deletePost(int postId) async {
