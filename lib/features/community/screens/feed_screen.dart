@@ -13,6 +13,7 @@ import 'post_detail_sheet.dart';
 import 'public_profile_screen.dart';
 import '../../auth/services/auth_service.dart';
 import '../widgets/post_photo_carousel.dart';
+import '../utils/community_time.dart';
 
 class FeedScreen extends StatefulWidget {
   static const routeName = '/community';
@@ -949,8 +950,7 @@ class _PostCardState extends State<_PostCard> {
     final post = widget.post;
     final date = post.createdAt == null
         ? null
-        : MaterialLocalizations.of(context)
-              .formatShortDate(post.createdAt!.toLocal());
+        : formatCommunityTime(post.createdAt);
 
     return Container(
       padding: const EdgeInsets.all(17),

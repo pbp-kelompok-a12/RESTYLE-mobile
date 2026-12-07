@@ -10,10 +10,16 @@ import '../models/post.dart';
 import '../services/community_service.dart';
 
 class CommentComposer extends StatefulWidget {
-  const CommentComposer({required this.postId, this.replyTo, super.key});
+  const CommentComposer({
+    required this.postId,
+    this.replyTo,
+    this.initialComment,
+    super.key,
+  }) : assert(replyTo == null || initialComment == null);
 
   final int postId;
   final CommunityComment? replyTo;
+  final CommunityComment? initialComment;
 
   @override
   State<CommentComposer> createState() => _CommentComposerState();
@@ -30,8 +36,51 @@ class _CommentComposerState extends State<CommentComposer> {
   String? _photoName;
 
   bool _isSubmitting = false;
+  String? _existingPhotoUrl;
+
+  bool _removeExistingPhoto = false;
+
+  bool get _isEditing => widget.initialComment != null;
+
+  bool get _isReply => _isEditing
+      ? widget.initialComment!.parentId != null
+      : widget.replyTo != null;
+
+  String get _composerTitle {
+    if (_isEditing) {
+      return _isReply ? 'Edit reply' : 'Edit comment';
+    }
+
+    if (widget.replyTo != null) {
+      return 'Reply to @${widget.replyTo!.authorUsername}';
+    }
+
+    return 'Write a comment';
+  }
+
+  String get _submitLabel {
+    if (_isEditing) return 'Save changes';
+
+    return _isReply ? 'Reply' : 'Comment';
+  }
 
   bool get _canSubmit => !_isSubmitting && _controller.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final comment = widget.initialComment;
+
+    if (comment != null) {
+      _controller.text = comment.content;
+      _existingPhotoUrl = comment.photoUrl;
+
+      for (final item in comment.taggedItems) {
+        _selectedItems[item.id] = item;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -40,6 +89,8 @@ class _CommentComposerState extends State<CommentComposer> {
   }
 
   Future<void> _pickPhoto() async {
+    if (_isSubmitting) return;
+
     try {
       final photo = await _picker.pickImage(
         source: ImageSource.gallery,
@@ -51,6 +102,25 @@ class _CommentComposerState extends State<CommentComposer> {
       final bytes = await photo.readAsBytes();
 
       if (!mounted) return;
+
+      final extension = photo.name.toLowerCase();
+
+      if (!extension.endsWith('.jpg') &&
+          !extension.endsWith('.jpeg') &&
+          !extension.endsWith('.png') &&
+          !extension.endsWith('.webp')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Choose a JPG, PNG, or WEBP photo.')),
+        );
+        return;
+      }
+
+      if (bytes.lengthInBytes > 5 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Photo must be 5 MB or smaller.')),
+        );
+        return;
+      }
 
       setState(() {
         _photoBytes = bytes;
@@ -67,8 +137,13 @@ class _CommentComposerState extends State<CommentComposer> {
 
   void _removePhoto() {
     setState(() {
-      _photoBytes = null;
-      _photoName = null;
+      if (_photoBytes != null) {
+        _photoBytes = null;
+        _photoName = null;
+      } else {
+        _existingPhotoUrl = null;
+        _removeExistingPhoto = true;
+      }
     });
   }
 
@@ -96,14 +171,27 @@ class _CommentComposerState extends State<CommentComposer> {
     setState(() => _isSubmitting = true);
 
     try {
-      await _service.createComment(
-        postId: widget.postId,
-        content: _controller.text.trim(),
-        parentId: widget.replyTo?.parentId ?? widget.replyTo?.id,
-        taggedItemIds: _selectedItems.keys.toList(),
-        photoBytes: _photoBytes,
-        photoName: _photoName,
-      );
+      final content = _controller.text.trim();
+
+      if (_isEditing) {
+        await _service.updateComment(
+          commentId: widget.initialComment!.id,
+          content: content,
+          taggedItemIds: _selectedItems.keys.toList(),
+          photoBytes: _photoBytes,
+          photoName: _photoName,
+          removePhoto: _removeExistingPhoto,
+        );
+      } else {
+        await _service.createComment(
+          postId: widget.postId,
+          content: content,
+          parentId: widget.replyTo?.parentId ?? widget.replyTo?.id,
+          taggedItemIds: _selectedItems.keys.toList(),
+          photoBytes: _photoBytes,
+          photoName: _photoName,
+        );
+      }
 
       if (!mounted) return;
 
@@ -145,9 +233,7 @@ class _CommentComposerState extends State<CommentComposer> {
                 children: [
                   Expanded(
                     child: Text(
-                      replyTo == null
-                          ? 'Write a comment'
-                          : 'Reply to @${replyTo.authorUsername}',
+                      _composerTitle,
                       style: const TextStyle(
                         color: AppColors.azureSanMarino,
                         fontSize: 21,
@@ -204,9 +290,9 @@ class _CommentComposerState extends State<CommentComposer> {
                   height: 1.4,
                 ),
                 decoration: InputDecoration(
-                  hintText: replyTo == null
-                      ? 'Write a comment...'
-                      : 'Write a reply...',
+                  hintText: _isReply
+                      ? 'Write a reply...'
+                      : 'Write a comment...',
                   hintStyle: const TextStyle(color: AppColors.azureDolphin),
                   filled: true,
                   fillColor: AppColors.whiteSolid,
@@ -226,18 +312,34 @@ class _CommentComposerState extends State<CommentComposer> {
               ),
 
               // Photo preview.
-              if (_photoBytes != null) ...[
+              if (_photoBytes != null ||
+                  (_existingPhotoUrl?.isNotEmpty ?? false)) ...[
                 const SizedBox(height: 10),
                 Stack(
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(16),
-                      child: Image.memory(
-                        _photoBytes!,
-                        width: double.infinity,
-                        height: 180,
-                        fit: BoxFit.contain,
-                      ),
+                      child: _photoBytes != null
+                          ? Image.memory(
+                              _photoBytes!,
+                              width: double.infinity,
+                              height: 180,
+                              fit: BoxFit.contain,
+                            )
+                          : Image.network(
+                              _existingPhotoUrl!,
+                              width: double.infinity,
+                              height: 180,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const SizedBox(
+                                height: 100,
+                                child: Center(
+                                  child: Icon(
+                                    Icons.image_not_supported_outlined,
+                                  ),
+                                ),
+                              ),
+                            ),
                     ),
                     Positioned(
                       top: 8,
@@ -255,7 +357,6 @@ class _CommentComposerState extends State<CommentComposer> {
                   ],
                 ),
               ],
-
               // Selected closet items.
               if (_selectedItems.isNotEmpty) ...[
                 const SizedBox(height: 14),
@@ -302,7 +403,12 @@ class _CommentComposerState extends State<CommentComposer> {
                   OutlinedButton.icon(
                     onPressed: _isSubmitting ? null : _pickPhoto,
                     icon: const Icon(Icons.image_outlined, size: 18),
-                    label: Text(_photoBytes == null ? 'Photo' : 'Change photo'),
+                    label: Text(
+                      _photoBytes != null ||
+                              (_existingPhotoUrl?.isNotEmpty ?? false)
+                          ? 'Change photo'
+                          : 'Photo',
+                    ),
                     style: _outlineStyle(),
                   ),
                   OutlinedButton.icon(
@@ -338,7 +444,7 @@ class _CommentComposerState extends State<CommentComposer> {
                           ),
                         )
                       : Text(
-                          replyTo == null ? 'Comment' : 'Reply',
+                          _submitLabel,
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                 ),
