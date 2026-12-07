@@ -833,3 +833,238 @@ class _LoadError extends StatelessWidget {
       );
 }
 
+class _LaundryScheduleCard extends StatelessWidget {
+  const _LaundryScheduleCard({
+    required this.weekdays,
+    required this.durationDays,
+    required this.isLoading,
+    required this.isSaving,
+    required this.isSaved,
+    required this.loadError,
+    required this.saveError,
+    required this.onToggleWeekday,
+    required this.onDurationChange,
+    required this.onRetry,
+  });
+
+  final List<int> weekdays;
+  final int durationDays;
+  final bool isLoading;
+  final bool isSaving;
+  final bool isSaved;
+  final String? loadError;
+  final String? saveError;
+  final ValueChanged<int> onToggleWeekday;
+  final ValueChanged<int> onDurationChange;
+  final VoidCallback onRetry;
+
+  static const _weekdayLabels = [
+    'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min',
+  ];
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.whiteSolid,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.orangePearlBrush),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.local_laundry_service_outlined,
+                  color: AppColors.azureSanMarino,
+                  size: 22,
+                ),
+                const SizedBox(width: 9),
+                const Expanded(
+                  child: Text(
+                    'Jadwal laundry',
+                    style: TextStyle(
+                      color: AppColors.azureMartinique,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (isSaving)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.azureSanMarino,
+                    ),
+                  )
+                else if (isSaved)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColors.pillReadyText,
+                    size: 18,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (isLoading)
+              const LinearProgressIndicator(
+                color: AppColors.azureSanMarino,
+                backgroundColor: AppColors.orangePearlBrush,
+              )
+            else if (loadError != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      loadError!,
+                      style: const TextStyle(
+                        color: AppColors.azureDolphin,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Coba lagi'),
+                  ),
+                ],
+              )
+            else ...[
+              Text(
+                'Item yang direncanakan masuk cucian keesokan harinya, lalu siap '
+                'kembali $durationDays hari setelah jadwal laundry berikutnya.',
+                style: TextStyle(
+                  color: AppColors.azureDolphin,
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 5,
+                runSpacing: 4,
+                children: List.generate(_weekdayLabels.length, (day) {
+                  final selected = weekdays.contains(day);
+                  return ChoiceChip(
+                    label: Text(_weekdayLabels[day]),
+                    selected: selected,
+                    showCheckmark: false,
+                    onSelected: (_) => onToggleWeekday(day),
+                    selectedColor: AppColors.azureSanMarino,
+                    backgroundColor: AppColors.orangeLinen,
+                    labelStyle: TextStyle(
+                      color: selected
+                          ? AppColors.whiteSolid
+                          : AppColors.azureMartinique,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    side: BorderSide(
+                      color: selected
+                          ? AppColors.azureSanMarino
+                          : AppColors.orangePearlBrush,
+                    ),
+                    shape: const StadiumBorder(),
+                  );
+                }),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Durasi laundry',
+                      style: TextStyle(
+                        color: AppColors.azureMartinique,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  _LaundryDurationButton(
+                    icon: Icons.remove_rounded,
+                    onPressed: durationDays > 1
+                        ? () => onDurationChange(-1)
+                        : null,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      '$durationDays hari',
+                      style: const TextStyle(
+                        color: AppColors.azureSanMarino,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  _LaundryDurationButton(
+                    icon: Icons.add_rounded,
+                    onPressed: durationDays < 31
+                        ? () => onDurationChange(1)
+                        : null,
+                  ),
+                ],
+              ),
+              if (saveError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  saveError!,
+                  style: const TextStyle(
+                    color: AppColors.redCherry,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+              if (isSaved) ...[
+                const SizedBox(height: 6),
+                const Text(
+                  'Jadwal laundry tersimpan.',
+                  style: TextStyle(
+                    color: AppColors.pillReadyText,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ),
+      );
+}
+
+class _LaundryDurationButton extends StatelessWidget {
+  const _LaundryDurationButton({required this.icon, required this.onPressed});
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.yellowPeachYellow,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Icon(
+              icon,
+              size: 18,
+              color: onPressed == null
+                  ? AppColors.azure57
+                  : AppColors.azureSanMarino,
+            ),
+          ),
+        ),
+      );
+}
+

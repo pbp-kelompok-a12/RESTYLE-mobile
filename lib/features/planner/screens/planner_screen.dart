@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/api_constants.dart';
@@ -39,6 +41,16 @@ class _PlannerScreenState extends State<PlannerScreen> {
   bool _isLoadingWeek = true;
   String? _weekError;
   int _weekRequestId = 0;
+  List<int> _laundryWeekdays = [6];
+  int _laundryTimeDays = 2;
+  bool _isLoadingLaundry = true;
+  bool _isSavingLaundry = false;
+  bool _laundrySavePending = false;
+  bool _laundrySaved = false;
+  int _laundryEditVersion = 0;
+  String? _laundryLoadError;
+  String? _laundrySaveError;
+  Timer? _laundrySaveTimer;
 
   static const _weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
   static const _months = [
@@ -53,7 +65,134 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
     _loadWeek();
+    _loadLaundrySettings();
     if (widget.isActive) _requestInitialGps();
+  }
+
+  @override
+  void dispose() {
+    _laundrySaveTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadLaundrySettings() async {
+    setState(() {
+      _isLoadingLaundry = true;
+      _laundryLoadError = null;
+    });
+    try {
+      final settings = await _plannerService.getSettings();
+      final rawDays = settings['laundry_weekdays'];
+      final days = rawDays is List
+          ? (rawDays
+                .whereType<num>()
+                .map((day) => day.toInt())
+                .where((day) => day >= 0 && day <= 6)
+                .toSet()
+                .toList()
+              ..sort())
+          : <int>[];
+      final rawDuration = settings['laundry_time_days'];
+      if (!mounted) return;
+      setState(() {
+        _laundryWeekdays = days.isEmpty ? [6] : days;
+        _laundryTimeDays = (rawDuration is num ? rawDuration.toInt() : 2).clamp(1, 31).toInt();
+        _isLoadingLaundry = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _laundryLoadError = error.toString().replaceFirst('Exception: ', '');
+        _isLoadingLaundry = false;
+      });
+    }
+  }
+
+  void _toggleLaundryWeekday(int weekday) {
+    if (_isLoadingLaundry || _laundryLoadError != null) return;
+    final selected = _laundryWeekdays.contains(weekday);
+    if (selected && _laundryWeekdays.length == 1) return;
+    setState(() {
+      _laundryWeekdays = selected
+          ? (_laundryWeekdays.where((day) => day != weekday).toList()..sort())
+          : (<int>[..._laundryWeekdays, weekday]..sort());
+      _laundrySaved = false;
+      _laundrySaveError = null;
+      _laundryEditVersion++;
+    });
+    _scheduleLaundrySave();
+  }
+
+  void _changeLaundryDuration(int amount) {
+    if (_isLoadingLaundry || _laundryLoadError != null) return;
+    final next = (_laundryTimeDays + amount).clamp(1, 31).toInt();
+    if (next == _laundryTimeDays) return;
+    setState(() {
+      _laundryTimeDays = next;
+      _laundrySaved = false;
+      _laundrySaveError = null;
+      _laundryEditVersion++;
+    });
+    _scheduleLaundrySave();
+  }
+
+  void _scheduleLaundrySave() {
+    _laundrySaveTimer?.cancel();
+    _laundrySaveTimer = Timer(
+      const Duration(milliseconds: 450),
+      _saveLaundrySettings,
+    );
+  }
+
+  Future<void> _saveLaundrySettings() async {
+    if (_isSavingLaundry) {
+      _laundrySavePending = true;
+      return;
+    }
+    final version = _laundryEditVersion;
+    final days = List<int>.from(_laundryWeekdays);
+    final duration = _laundryTimeDays;
+    setState(() {
+      _isSavingLaundry = true;
+      _laundrySaveError = null;
+      _laundrySaved = false;
+    });
+    try {
+      final saved = await _plannerService.updateSettings(
+        laundryWeekdays: days,
+        laundryTimeDays: duration,
+      );
+      if (!mounted) return;
+      if (version == _laundryEditVersion) {
+        final savedDays = saved['laundry_weekdays'];
+        final savedDuration = saved['laundry_time_days'];
+        setState(() {
+          if (savedDays is List) {
+            _laundryWeekdays = savedDays
+                .whereType<num>()
+                .map((day) => day.toInt())
+                .toList()
+              ..sort();
+          }
+          if (savedDuration is num) _laundryTimeDays = savedDuration.toInt();
+          _laundrySaved = true;
+        });
+      }
+      await _loadWeek();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _laundrySaveError = error.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isSavingLaundry = false);
+        if (_laundrySavePending || version != _laundryEditVersion) {
+          _laundrySavePending = false;
+          _saveLaundrySettings();
+        }
+      }
+    }
   }
 
   @override
@@ -275,7 +414,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                     ),
                   ),
                 ],
-              ),
+              ), 
             ),
             const SizedBox(height: 20),
             _WeatherPreview(
@@ -286,6 +425,19 @@ class _PlannerScreenState extends State<PlannerScreen> {
               onChooseLocation: _pickWeatherLocation,
               onRefresh: _loadCurrentWeather,
               onUseGps: _loadCurrentDeviceLocation,
+            ),
+            const SizedBox(height: 16),
+            _LaundryScheduleCard(
+              weekdays: _laundryWeekdays,
+              durationDays: _laundryTimeDays,
+              isLoading: _isLoadingLaundry,
+              isSaving: _isSavingLaundry,
+              isSaved: _laundrySaved,
+              loadError: _laundryLoadError,
+              saveError: _laundrySaveError,
+              onToggleWeekday: _toggleLaundryWeekday,
+              onDurationChange: _changeLaundryDuration,
+              onRetry: _loadLaundrySettings,
             ),
             const SizedBox(height: 24),
             Row(
