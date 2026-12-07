@@ -1,3 +1,10 @@
+class CommunityPostImage {
+  final int? id;
+  final String url;
+
+  const CommunityPostImage({required this.id, required this.url});
+}
+
 class CommunityPost {
   final int id;
   final String authorUsername;
@@ -6,6 +13,7 @@ class CommunityPost {
   final int commentsCount;
   final DateTime? createdAt;
   final String? imageUrl;
+  final List<CommunityPostImage> images;
   final String? authorAvatarUrl;
   final List<String> outfitTags;
   final List<CommunityTaggedItem> taggedItems;
@@ -21,6 +29,7 @@ class CommunityPost {
     required this.commentsCount,
     required this.createdAt,
     this.imageUrl,
+    this.images = const [],
     this.authorAvatarUrl,
     this.outfitTags = const [],
     this.taggedItems = const [],
@@ -37,14 +46,27 @@ class CommunityPost {
         json['clothing_items'];
     final rawItems = json['tagged_items'];
     final rawImages = json['images'];
-    final imageUrl = rawImages is List && rawImages.isNotEmpty
-        ? _toOptionalString(rawImages.first)
-        : _toOptionalString(
-            json['image_url'] ??
-                json['photo_url'] ??
-                json['image'] ??
-                json['photo'],
+    final images = <CommunityPostImage>[];
+    if (rawImages is List) {
+      for (final raw in rawImages) {
+        final url = _toOptionalString(raw);
+        if (url != null && url.isNotEmpty) {
+          images.add(
+            CommunityPostImage(
+              id: raw is Map ? _toNullableInt(raw['id']) : null,
+              url: url,
+            ),
           );
+        }
+      }
+    }
+    final fallback = _toOptionalString(
+      json['image_url'] ?? json['photo_url'] ?? json['image'] ?? json['photo'],
+    );
+    if (images.isEmpty && fallback != null && fallback.isNotEmpty) {
+      images.add(CommunityPostImage(id: null, url: fallback));
+    }
+    final imageUrl = images.isEmpty ? null : images.first.url;
 
     return CommunityPost(
       id: _toInt(json['id']),
@@ -60,6 +82,7 @@ class CommunityPost {
         (json['created_at'] ?? json['date_posted'] ?? '').toString(),
       ),
       imageUrl: imageUrl,
+      images: images,
       authorAvatarUrl: _toOptionalString(
         json['author_avatar'] ??
             json['author_avatar_url'] ??

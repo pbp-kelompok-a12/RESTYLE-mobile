@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
+import '../widgets/post_photo_carousel.dart';
 
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({required this.username, super.key});
@@ -212,16 +213,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(post.content),
-                                if (post.imageUrl != null) ...[
+                                if (post.images.isNotEmpty) ...[
                                   const SizedBox(height: 10),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Image.network(
-                                      post.imageUrl!,
-                                      width: double.infinity,
-                                      height: 190,
-                                      fit: BoxFit.cover,
-                                    ),
+                                  PostPhotoCarousel(
+                                    key: ValueKey(post.id),
+                                    images: post.images,
                                   ),
                                 ],
                               ],

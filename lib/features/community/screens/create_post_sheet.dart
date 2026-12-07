@@ -1,17 +1,17 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_client.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
 import '../widgets/closet_tag_picker.dart';
 
 class CreatePostSheet extends StatefulWidget {
-  const CreatePostSheet({required this.onCreated, super.key});
+  const CreatePostSheet({required this.onCreated, this.initialPost, super.key});
 
   final VoidCallback onCreated;
+  final CommunityPost? initialPost;
 
   @override
   State<CreatePostSheet> createState() => _CreatePostSheetState();
@@ -26,12 +26,41 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
 
   final Map<int, CommunityTaggedItem> _selectedItems = {};
 
-  Uint8List? _photoBytes;
-  String? _photoName;
+  static const _maxPhotos = 3;
+  static const _maxPhotoBytes = 5 * 1024 * 1024;
+  final List<ApiUpload> _newPhotos = [];
+  final List<CommunityPostImage> _existingPhotos = [];
+  final Set<int> _removePhotoIds = {};
+  bool _isPicking = false;
+
+  int get _photoCount => _existingPhotos.length + _newPhotos.length;
 
   bool _isSubmitting = false;
+  bool get _isEditing => widget.initialPost != null;
 
-  bool get _canSubmit => !_isSubmitting && _controller.text.trim().isNotEmpty;
+  bool get _canSubmit =>
+      !_isSubmitting && !_isPicking && _controller.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final post = widget.initialPost;
+
+    if (post != null) {
+      _controller.text = post.content;
+      _existingPhotos.addAll(post.images);
+      if (_existingPhotos.isEmpty &&
+          post.imageUrl != null &&
+          post.imageUrl!.isNotEmpty) {
+        _existingPhotos.add(CommunityPostImage(id: null, url: post.imageUrl!));
+      }
+
+      for (final item in post.taggedItems) {
+        _selectedItems[item.id] = item;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -39,39 +68,86 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
     super.dispose();
   }
 
-  // Select a photo from the device.
+  // Add photos without replacing the existing selection.
   Future<void> _pickPhoto() async {
+    if (_isPicking || _isSubmitting || _photoCount >= _maxPhotos) return;
+    setState(() => _isPicking = true);
     try {
       final photo = await _picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 86,
       );
-
-      if (photo == null) return;
-
+      if (photo == null || !mounted) return;
+      final name = photo.name.toLowerCase();
+      if (![
+        '.jpg',
+        '.jpeg',
+        '.png',
+        '.webp',
+      ].any((ext) => name.endsWith(ext))) {
+        _showMessage('Choose a JPG, PNG or WEBP image.');
+        return;
+      }
+      if (await photo.length() > _maxPhotoBytes) {
+        if (mounted) _showMessage('Each photo must be 5 MB or smaller.');
+        return;
+      }
       final bytes = await photo.readAsBytes();
-
       if (!mounted) return;
-
-      setState(() {
-        _photoBytes = bytes;
-        _photoName = photo.name;
-      });
+      if (bytes.length > _maxPhotoBytes || bytes.isEmpty) {
+        _showMessage('Choose a valid image up to 5 MB.');
+        return;
+      }
+      setState(
+        () => _newPhotos.add(
+          ApiUpload(fieldName: 'photos', fileName: photo.name, bytes: bytes),
+        ),
+      );
     } catch (_) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Unable to select photo.')));
+      if (mounted) _showMessage('Unable to select photo.');
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
     }
   }
 
-  // Remove selected photo.
-  void _removePhoto() {
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _removeExistingPhoto(CommunityPostImage photo) {
+    if (photo.id == null) return;
     setState(() {
-      _photoBytes = null;
-      _photoName = null;
+      _removePhotoIds.add(photo.id!);
+      _existingPhotos.remove(photo);
     });
+  }
+
+  Widget _photoPreview(Widget image, VoidCallback? onRemove) {
+    return SizedBox(
+      width: 104,
+      height: 120,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(borderRadius: BorderRadius.circular(12), child: image),
+          if (onRemove != null)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: IconButton(
+                onPressed: _isSubmitting || _isPicking ? null : onRemove,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.whiteSolid,
+                  foregroundColor: AppColors.azureMartinique,
+                ),
+                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Remove photo',
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   // Reuse the same closet picker as Comment Composer.
@@ -100,12 +176,21 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
     setState(() => _isSubmitting = true);
 
     try {
-      await _service.createPost(
-        content: _controller.text.trim(),
-        taggedItemIds: _selectedItems.keys.toList(),
-        photoBytes: _photoBytes,
-        photoName: _photoName,
-      );
+      if (_isEditing) {
+        await _service.updatePost(
+          postId: widget.initialPost!.id,
+          content: _controller.text.trim(),
+          taggedItemIds: _selectedItems.keys.toList(),
+          removePhotoIds: _removePhotoIds.toList(),
+          photos: List.of(_newPhotos),
+        );
+      } else {
+        await _service.createPost(
+          content: _controller.text.trim(),
+          taggedItemIds: _selectedItems.keys.toList(),
+          photos: List.of(_newPhotos),
+        );
+      }
 
       if (!mounted) return;
 
@@ -132,7 +217,7 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_isSubmitting,
+      canPop: !_isSubmitting && !_isPicking,
       child: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
@@ -148,10 +233,10 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
               // Composer header.
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Create post',
-                      style: TextStyle(
+                      _isEditing ? 'Edit post' : 'Create post',
+                      style: const TextStyle(
                         color: AppColors.azureSanMarino,
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
@@ -159,7 +244,7 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                     ),
                   ),
                   IconButton(
-                    onPressed: _isSubmitting
+                    onPressed: _isSubmitting || _isPicking
                         ? null
                         : () => Navigator.pop(context),
                     icon: const Icon(
@@ -205,33 +290,44 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                 ),
               ),
 
-              // Selected photo preview.
-              if (_photoBytes != null) ...[
-                const SizedBox(height: 10),
-                Stack(
+              const SizedBox(height: 10),
+              Text(
+                'Photos ($_photoCount/$_maxPhotos)',
+                style: const TextStyle(
+                  color: AppColors.azureMartinique,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (_photoCount > 0) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Image.memory(
-                        _photoBytes!,
-                        width: double.infinity,
-                        height: 220,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: IconButton(
-                        onPressed: _isSubmitting ? null : _removePhoto,
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.whiteSolid,
-                          foregroundColor: AppColors.azureMartinique,
+                    for (final photo in _existingPhotos)
+                      _photoPreview(
+                        Image.network(
+                          photo.url,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Center(
+                            child: Icon(Icons.image_not_supported_outlined),
+                          ),
                         ),
-                        icon: const Icon(Icons.close_rounded),
-                        tooltip: 'Remove photo',
+                        photo.id == null
+                            ? null
+                            : () => _removeExistingPhoto(photo),
                       ),
-                    ),
+                    for (final photo in _newPhotos)
+                      _photoPreview(
+                        Image.memory(
+                          photo.bytes,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Center(
+                            child: Icon(Icons.image_not_supported_outlined),
+                          ),
+                        ),
+                        () => setState(() => _newPhotos.remove(photo)),
+                      ),
                   ],
                 ),
               ],
@@ -270,7 +366,7 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                               size: 17,
                               color: AppColors.azureSanMarino,
                             ),
-                      onDeleted: _isSubmitting
+                      onDeleted: _isSubmitting || _isPicking
                           ? null
                           : () =>
                                 setState(() => _selectedItems.remove(item.id)),
@@ -292,13 +388,22 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: _isSubmitting ? null : _pickPhoto,
+                    onPressed:
+                        _isSubmitting || _isPicking || _photoCount >= _maxPhotos
+                        ? null
+                        : _pickPhoto,
                     icon: const Icon(Icons.image_outlined, size: 18),
-                    label: Text(_photoBytes == null ? 'Photo' : 'Change photo'),
+                    label: Text(
+                      _photoCount >= _maxPhotos
+                          ? 'Photo limit reached'
+                          : 'Add photo',
+                    ),
                     style: _outlineStyle(),
                   ),
                   OutlinedButton.icon(
-                    onPressed: _isSubmitting ? null : _selectClosetItems,
+                    onPressed: _isSubmitting || _isPicking
+                        ? null
+                        : _selectClosetItems,
                     icon: const Icon(Icons.checkroom_rounded, size: 18),
                     label: const Text('Tag closet items'),
                     style: _outlineStyle(),
@@ -330,9 +435,9 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                             color: AppColors.whiteSolid,
                           ),
                         )
-                      : const Text(
-                          'Post',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                      : Text(
+                          _isEditing ? 'Save changes' : 'Post',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                 ),
               ),

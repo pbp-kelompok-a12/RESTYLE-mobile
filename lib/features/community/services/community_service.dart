@@ -112,12 +112,22 @@ class CommunityService {
     required List<int> taggedItemIds,
     Uint8List? photoBytes,
     String? photoName,
+    List<ApiUpload> photos = const [],
   }) async {
+    final uploads = <ApiUpload>[
+      ...photos,
+      if (photoBytes != null)
+        ApiUpload(
+          fieldName: 'photos',
+          fileName: photoName ?? 'community-photo.jpg',
+          bytes: photoBytes,
+        ),
+    ];
     final fields = <String, dynamic>{
       'content': content,
       'tagged_items': jsonEncode(taggedItemIds),
     };
-    final response = photoBytes == null
+    final response = uploads.isEmpty
         ? await _apiClient.post(
             _uri('posts/').toString(),
             body: fields,
@@ -126,13 +136,7 @@ class CommunityService {
         : await _apiClient.postMultipartData(
             _uri('posts/').toString(),
             fields: fields,
-            files: [
-              ApiUpload(
-                fieldName: 'photos',
-                fileName: photoName ?? 'community-photo.jpg',
-                bytes: photoBytes,
-              ),
-            ],
+            files: uploads,
             authenticated: true,
           );
     return CommunityPost.fromJson(response);
@@ -209,6 +213,32 @@ class CommunityService {
       _uri('users/${Uri.encodeComponent(username)}/').toString(),
       authenticated: true,
     );
+  }
+
+  Future<void> updatePost({
+    required int postId,
+    required String content,
+    List<int>? taggedItemIds,
+    List<int> removePhotoIds = const [],
+    List<ApiUpload> photos = const [],
+  }) async {
+    final fields = <String, dynamic>{
+      'content': content,
+      if (taggedItemIds != null) 'tagged_items': jsonEncode(taggedItemIds),
+      if (removePhotoIds.isNotEmpty)
+        'remove_photos': jsonEncode(removePhotoIds),
+    };
+    final url = _uri('posts/$postId/').toString();
+    if (photos.isEmpty) {
+      await _apiClient.patch(url, body: fields, authenticated: true);
+    } else {
+      await _apiClient.patchMultipartData(
+        url,
+        fields: fields,
+        files: photos,
+        authenticated: true,
+      );
+    }
   }
 
   Future<void> deletePost(int postId) async {
