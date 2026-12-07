@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
 import '../widgets/post_photo_carousel.dart';
+import 'follow_list_screen.dart';
 
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({required this.username, super.key});
@@ -40,11 +41,34 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         );
   }
 
+  Future<void> _openFollowList(int initialIndex) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FollowListScreen(
+          username: widget.username,
+          initialIndex: initialIndex,
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    setState(_load);
+  }
+
   Future<void> _toggleFollow() async {
     setState(() => _followBusy = true);
     try {
       final result = await _service.toggleFollow(widget.username);
-      if (mounted) setState(() => _following = result);
+
+      if (!mounted) return;
+
+      setState(() {
+        _following = result;
+        _profileLoaded = false;
+        _profileFuture = _service.getUserProfile(widget.username);
+      });
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -130,14 +154,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           label: 'Posts',
                         ),
                         const SizedBox(width: 26),
-                        _ProfileCount(
-                          value: profile['followers_count'],
-                          label: 'Followers',
+                        InkWell(
+                          onTap: () => _openFollowList(0),
+                          borderRadius: BorderRadius.circular(10),
+                          child: _ProfileCount(
+                            value: profile['followers_count'],
+                            label: 'Followers',
+                          ),
                         ),
                         const SizedBox(width: 26),
-                        _ProfileCount(
-                          value: profile['following_count'],
-                          label: 'Following',
+                        InkWell(
+                          onTap: () => _openFollowList(1),
+                          borderRadius: BorderRadius.circular(10),
+                          child: _ProfileCount(
+                            value: profile['following_count'],
+                            label: 'Following',
+                          ),
                         ),
                       ],
                     ),
