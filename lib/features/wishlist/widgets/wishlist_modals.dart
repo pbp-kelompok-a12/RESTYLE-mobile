@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/wishlist_item.dart';
 import '../services/wishlist_service.dart';
 
@@ -149,20 +150,27 @@ class _WishlistFormModalState extends State<WishlistFormModal> {
     if (_nameCtrl.text.trim().isEmpty ||
         _selectedCategory == null ||
         _selectedColor == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Item name, category, and color are required.'),
-        ),
+      AppToast.show(
+        context,
+        'Item name, category, and color are required.',
+        type: AppToastType.error,
       );
       return;
     }
+
+    final isEdit = widget.existingItem != null;
+    final toast = AppToast.show(
+      context,
+      isEdit ? 'Updating wishlist item...' : 'Adding to wishlist...',
+      type: AppToastType.loading,
+    );
 
     setState(() => _isSaving = true);
     try {
       final cleanPrice =
           int.tryParse(_priceCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
 
-      if (widget.existingItem == null) {
+      if (!isEdit) {
         await _service.createItem(
           name: _nameCtrl.text.trim(),
           category: _selectedCategory!,
@@ -193,13 +201,18 @@ class _WishlistFormModalState extends State<WishlistFormModal> {
         );
       }
 
+      toast.update(
+        isEdit ? 'Wishlist item updated.' : 'Added to wishlist.',
+        type: AppToastType.success,
+      );
+
       if (!mounted) return;
       Navigator.of(context).pop();
       widget.onSaved();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save item: $e')),
+      toast.update(
+        'Failed to save item: ${e.toString().replaceFirst('Exception: ', '')}',
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);

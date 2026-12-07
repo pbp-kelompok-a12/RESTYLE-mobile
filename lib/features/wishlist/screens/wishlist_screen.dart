@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/wishlist_item.dart';
 import '../services/wishlist_service.dart';
 import '../widgets/wishlist_item_card.dart';
@@ -216,8 +217,25 @@ class _WishlistScreenState extends State<WishlistScreen> {
     );
 
     if (confirmed == true) {
-      await _service.deleteItem(item.id);
-      _loadWishlist();
+      if (!mounted) return;
+      final toast = AppToast.show(
+        context,
+        'Removing "${item.name}"...',
+        type: AppToastType.loading,
+      );
+      try {
+        await _service.deleteItem(item.id);
+        toast.update(
+          '"${item.name}" removed from wishlist.',
+          type: AppToastType.success,
+        );
+        await _loadWishlist();
+      } catch (e) {
+        toast.update(
+          'Failed to delete item: ${e.toString().replaceFirst('Exception: ', '')}',
+          type: AppToastType.error,
+        );
+      }
     }
   }
 
