@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/clothing_item.dart';
 import '../services/closet_service.dart';
 import '../utils/closet_image_url.dart';
@@ -96,8 +97,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
   Uint8List? _selectedImageBytes;
   bool _isPickingImage = false;
   bool _isSubmitting = false;
-  String? _submitError;
-  String? _photoError;
   String? _existingPhotoUrl;
   final _nameController = TextEditingController();
   final _materialController = TextEditingController();
@@ -142,17 +141,21 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
       final files = response.files;
       if (files == null || files.isEmpty) {
         if (!mounted) return;
-        setState(() {
-          _photoError = 'Foto dari pemilih sebelumnya tidak dapat dipulihkan.';
-        });
+        AppToast.show(
+          context,
+          'Foto dari pemilih sebelumnya tidak dapat dipulihkan.',
+          type: AppToastType.error,
+        );
         return;
       }
       await _loadSelectedImage(files.first);
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _photoError = 'Foto dari pemilih sebelumnya tidak dapat dipulihkan.';
-      });
+      AppToast.show(
+        context,
+        'Foto dari pemilih sebelumnya tidak dapat dipulihkan.',
+        type: AppToastType.error,
+      );
     }
   }
 
@@ -168,7 +171,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
     setState(() {
       _selectedImage = image;
       _selectedImageBytes = bytes;
-      _photoError = null;
     });
   }
 
@@ -198,7 +200,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
     if (_isPickingImage) return;
     setState(() {
       _isPickingImage = true;
-      _photoError = null;
     });
 
     try {
@@ -210,11 +211,13 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
       await _loadSelectedImage(pickedImage);
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _photoError = error is FormatException
+      AppToast.show(
+        context,
+        error is FormatException
             ? error.message
-            : 'Gambar gagal dipilih atau dibaca. Silakan coba lagi.';
-      });
+            : 'Gambar gagal dipilih atau dibaca. Silakan coba lagi.',
+        type: AppToastType.error,
+      );
     } finally {
       if (mounted) setState(() => _isPickingImage = false);
     }
@@ -224,7 +227,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
     setState(() {
       _selectedImage = null;
       _selectedImageBytes = null;
-      _photoError = null;
     });
   }
 
@@ -361,13 +363,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
             ],
           ),
         ],
-        if (_photoError != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            _photoError!,
-            style: const TextStyle(color: AppColors.redCherry, fontSize: 13),
-          ),
-        ],
       ],
     );
   }
@@ -381,15 +376,23 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
     final image = _selectedImage;
     final imageBytes = _selectedImageBytes;
     if (item == null && (image == null || imageBytes == null)) {
-      setState(() => _submitError = 'A photo is required to save this item.');
+      AppToast.show(
+        context,
+        'A photo is required to save this item.',
+        type: AppToastType.error,
+      );
       return;
     }
 
     setState(() {
       _isSubmitting = true;
-      _submitError = null;
     });
 
+    final toast = AppToast.show(
+      context,
+      item == null ? 'Adding clothing item...' : 'Updating clothing item...',
+      type: AppToastType.loading,
+    );
     try {
       if (item == null) {
         await _closetService.createItem(
@@ -431,21 +434,19 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            item == null
-                ? 'Clothing item added to your closet.'
-                : 'Clothing item updated.',
-          ),
-        ),
+      toast.update(
+        item == null
+            ? 'Clothing item added to your closet.'
+            : 'Clothing item updated.',
+        type: AppToastType.success,
       );
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _submitError = error.toString().replaceFirst('Exception: ', '');
-      });
+      toast.update(
+        error.toString().replaceFirst('Exception: ', ''),
+        type: AppToastType.error,
+      );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -816,13 +817,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                         const SizedBox(height: 22),
                         _buildPhotoSection(),
                         const SizedBox(height: 28),
-                        if (_submitError != null) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            _submitError!,
-                            style: const TextStyle(color: AppColors.redCherry),
-                          ),
-                        ],
                         const SizedBox(height: 12),
                         Wrap(
                           alignment: WrapAlignment.end,

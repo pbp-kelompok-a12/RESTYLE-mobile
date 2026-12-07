@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/closet_filters.dart';
 import '../models/clothing_item.dart';
 import '../services/closet_service.dart';
@@ -42,7 +43,10 @@ class _ClosetScreenState extends State<ClosetScreen> {
     super.dispose();
   }
 
-  Future<void> _loadItems({bool showLoading = true}) async {
+  Future<void> _loadItems({bool showLoading = true, bool showToast = false}) async {
+    final toast = showToast
+        ? AppToast.show(context, 'Loading closet...', type: AppToastType.loading)
+        : null;
     if (showLoading) {
       setState(() {
         _isLoading = true;
@@ -57,27 +61,25 @@ class _ClosetScreenState extends State<ClosetScreen> {
         _items = items;
         _errorMessage = null;
       });
+      toast?.update('Closet refreshed.', type: AppToastType.success);
     } catch (error) {
       if (!mounted) return;
+      final message = error.toString().replaceFirst('Exception: ', '');
       setState(
-        () => _errorMessage = error.toString().replaceFirst('Exception: ', ''),
+        () => _errorMessage = message,
       );
+      toast?.update('Could not load closet: $message', type: AppToastType.error);
     } finally {
       if (mounted && showLoading) setState(() => _isLoading = false);
     }
   }
 
   Future<void> _openItem(ClothingItem item) async {
-    final deleted = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => ClosetItemDetailScreen(item: item)),
     );
     if (!mounted) return;
     await _loadItems(showLoading: false);
-    if (deleted == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"${item.name}" was removed from your closet.')),
-      );
-    }
   }
 
   Future<void> _openAddItem() async {
@@ -124,7 +126,7 @@ class _ClosetScreenState extends State<ClosetScreen> {
             tooltip: 'Add clothing',
           ),
           IconButton(
-            onPressed: () => _loadItems(showLoading: false),
+            onPressed: () => _loadItems(showLoading: false, showToast: true),
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh closet',
           ),
@@ -143,14 +145,14 @@ class _ClosetScreenState extends State<ClosetScreen> {
 
   Widget _buildErrorState() {
     return ClosetRefreshContent(
-      onRefresh: () => _loadItems(showLoading: false),
+      onRefresh: () => _loadItems(showLoading: false, showToast: true),
       child: Center(
         child: ClosetMessageState(
           icon: Icons.cloud_off_outlined,
           title: 'Closet gagal dimuat',
           message: _errorMessage!,
           action: FilledButton.icon(
-            onPressed: () => _loadItems(),
+            onPressed: () => _loadItems(showToast: true),
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('Coba lagi'),
             style: FilledButton.styleFrom(
@@ -168,7 +170,7 @@ class _ClosetScreenState extends State<ClosetScreen> {
     final hasItems = _items.isNotEmpty;
 
     return RefreshIndicator(
-      onRefresh: () => _loadItems(showLoading: false),
+      onRefresh: () => _loadItems(showLoading: false, showToast: true),
       color: AppColors.azureSanMarino,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
