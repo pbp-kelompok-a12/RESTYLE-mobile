@@ -9,10 +9,7 @@ import '../../wishlist/screens/wishlist_screen.dart';
 import '../widgets/floating_nav_bar.dart';
 
 class AuthenticatedShell extends StatefulWidget {
-  const AuthenticatedShell({
-    this.initialIndex = 5,
-    super.key,
-  });
+  const AuthenticatedShell({this.initialIndex = 5, super.key});
 
   final int initialIndex;
 
@@ -39,7 +36,7 @@ class _AuthenticatedShellState extends State<AuthenticatedShell> {
           PlannerScreen(isActive: _currentIndex == 0),
           const MixMatchScreen(),
           const ClosetScreen(),
-          const WishlistScreen(),
+          WishlistScreen(isActive: _currentIndex == 3),
           const FeedScreen(),
           const ProfileScreen(),
         ],

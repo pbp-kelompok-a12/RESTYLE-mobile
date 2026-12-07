@@ -1,3 +1,6 @@
+import '../../community/services/community_service.dart';
+import '../../community/screens/follow_list_screen.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -15,6 +18,9 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final AuthService _authService = AuthService();
+  final CommunityService _communityService = CommunityService();
+
+  Map<String, dynamic>? _communityProfile;
 
   UserProfile? _profile;
   bool _isLoading = true;
@@ -34,9 +40,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     try {
       final profile = await _authService.getProfile();
+      Map<String, dynamic>? communityProfile;
+
+      try {
+        communityProfile = await _communityService.getUserProfile(
+          profile.username,
+        );
+      } catch (e) {
+        debugPrint('Failed to load community profile: $e');
+      }
       if (!mounted) return;
       setState(() {
         _profile = profile;
+        _communityProfile = communityProfile;
         _isLoading = false;
       });
     } catch (e) {
@@ -78,9 +94,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => const LoginScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
         (route) => false,
       );
     } catch (e) {
@@ -119,6 +133,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return 'You prioritize versatility and functionality in your wardrobe. By maximizing mix-and-match combinations, you actively reduce textile waste and make mindful fashion choices.';
   }
 
+  Future<void> _openFollowList(int initialIndex) async {
+    if (_profile == null) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FollowListScreen(
+          username: _profile!.username,
+          initialIndex: initialIndex,
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    await _loadProfile();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -127,43 +159,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _profile == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_errorMessage ?? 'Profile gagal dimuat'),
-                          const SizedBox(height: 12),
-                          ElevatedButton(
-                            onPressed: _loadProfile,
-                            child: const Text('Coba Lagi'),
-                          ),
-                        ],
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_errorMessage ?? 'Profile gagal dimuat'),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: _loadProfile,
+                        child: const Text('Coba Lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: _loadProfile,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
+                  children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildProfileCard(_profile!),
+                            const SizedBox(height: 18),
+                            _buildCommunityStatsCard(),
+                            const SizedBox(height: 18),
+                            _buildPersonaCard(_profile!),
+                          ],
+                        ),
                       ),
                     ),
-                  )
-                : RefreshIndicator(
-                    onRefresh: _loadProfile,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
-                      children: [
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 760),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildProfileCard(_profile!),
-                                const SizedBox(height: 18),
-                                _buildPersonaCard(_profile!),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -197,10 +231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             decoration: BoxDecoration(
               color: AppColors.azurePoloBlue.withValues(alpha: 0.45),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.azureSanMarino,
-                width: 1.5,
-              ),
+              border: Border.all(color: AppColors.azureSanMarino, width: 1.5),
             ),
             alignment: Alignment.center,
             child: Text(
@@ -250,9 +281,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  profile.email.isEmpty
-                      ? 'No email registered'
-                      : profile.email,
+                  profile.email.isEmpty ? 'No email registered' : profile.email,
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.azureDolphin,
@@ -274,13 +303,109 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             child: const Text(
               'Log Out',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCommunityStatsCard() {
+    final stats = _communityProfile;
+
+    if (stats == null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.whiteSolid,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.azurePoloBlue),
+        ),
+        child: const Text(
+          'Community statistics unavailable. Please refresh.',
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    int count(String key) => int.tryParse(stats[key]?.toString() ?? '') ?? 0;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.whiteSolid,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.azureMartinique, width: 1.5),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.azureMartinique,
+            offset: Offset(0, 5),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'YOUR COMMUNITY',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
+              color: AppColors.azureSanMarino,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _communityStat(count('posts_count'), 'Posts', null),
+              _communityStat(
+                count('followers_count'),
+                'Followers',
+                () => _openFollowList(0),
+              ),
+              _communityStat(
+                count('following_count'),
+                'Following',
+                () => _openFollowList(1),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _communityStat(int value, String label, VoidCallback? onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Column(
+          children: [
+            Text(
+              value.toString(),
+              style: const TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                color: AppColors.azureMartinique,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.azureDolphin,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -360,10 +485,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: const Icon(Icons.refresh_rounded, size: 16),
                 label: const Text(
                   'Retake',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.azureMartinique,

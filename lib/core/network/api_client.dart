@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 class ApiClient {
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
@@ -95,38 +96,80 @@ class ApiClient {
     required Map<String, dynamic> fields,
     List<ApiUpload> files = const [],
     bool authenticated = false,
+  }) => _sendMultipartData(
+    'POST',
+    url,
+    fields: fields,
+    files: files,
+    authenticated: authenticated,
+  );
+
+  Future<Map<String, dynamic>> patchMultipartData(
+    String url, {
+    required Map<String, dynamic> fields,
+    List<ApiUpload> files = const [],
+    bool authenticated = false,
+  }) => _sendMultipartData(
+    'PATCH',
+    url,
+    fields: fields,
+    files: files,
+    authenticated: authenticated,
+  );
+
+  Future<Map<String, dynamic>> _sendMultipartData(
+    String method,
+    String url, {
+    required Map<String, dynamic> fields,
+    required List<ApiUpload> files,
+    required bool authenticated,
   }) async {
-    final request = http.MultipartRequest("POST", Uri.parse(url));
+    final request = http.MultipartRequest(method, Uri.parse(url));
     request.fields.addAll(
       fields.map((key, value) => MapEntry(key, value.toString())),
     );
-
     if (authenticated) {
       final token = await getToken();
       if (token == null) {
-        throw Exception("Token tidak ditemukan. Silakan login.");
+        throw Exception('Token tidak ditemukan. Silakan login.');
       }
-      request.headers["Authorization"] = "Token $token";
+      request.headers['Authorization'] = 'Token $token';
     }
-
     for (final file in files) {
       request.files.add(
         http.MultipartFile.fromBytes(
           file.fieldName,
           file.bytes,
           filename: file.fileName,
+          contentType: _uploadContentType(file.fileName),
         ),
       );
     }
-
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-    final decoded = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    final response = await http.Response.fromStream(await request.send());
+    dynamic decoded;
+    try {
+      decoded = response.body.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(response.body);
+    } on FormatException {
+      decoded = response.body;
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(decoded is Map ? decoded["detail"]?.toString() ?? decoded.toString() : decoded.toString());
+      final message = decoded is Map ? decoded['detail'] ?? decoded : decoded;
+      throw Exception('HTTP ${response.statusCode}: $message');
     }
     if (decoded is Map) return Map<String, dynamic>.from(decoded);
-    throw Exception("Format respons API tidak sesuai.");
+    throw Exception('Format respons API tidak sesuai.');
+  }
+
+  MediaType? _uploadContentType(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+      return MediaType('image', 'jpeg');
+    }
+    if (lower.endsWith('.png')) return MediaType('image', 'png');
+    if (lower.endsWith('.webp')) return MediaType('image', 'webp');
+    return null;
   }
 
   Future<Map<String, dynamic>> patchMultipart(
@@ -276,7 +319,11 @@ class ApiClient {
 }
 
 class ApiUpload {
-  const ApiUpload({required this.fieldName, required this.fileName, required this.bytes});
+  const ApiUpload({
+    required this.fieldName,
+    required this.fileName,
+    required this.bytes,
+  });
   final String fieldName;
   final String fileName;
   final Uint8List bytes;

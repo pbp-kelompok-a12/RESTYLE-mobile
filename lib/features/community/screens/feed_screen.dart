@@ -1,3 +1,5 @@
+import '../widgets/tagged_item_detail.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +11,9 @@ import '../services/community_service.dart';
 import 'create_post_sheet.dart';
 import 'post_detail_sheet.dart';
 import 'public_profile_screen.dart';
+import '../../auth/services/auth_service.dart';
+import '../widgets/post_photo_carousel.dart';
+import '../utils/community_time.dart';
 
 class FeedScreen extends StatefulWidget {
   static const routeName = '/community';
@@ -21,6 +26,8 @@ class FeedScreen extends StatefulWidget {
 
 class _FeedScreenState extends State<FeedScreen> {
   final CommunityService _communityService = CommunityService();
+  final AuthService _authService = AuthService();
+  String? _currentUsername;
   final TextEditingController _searchController = TextEditingController();
   late Future<List<CommunityPost>> _postsFuture;
   late Future<Map<String, dynamic>> _statsFuture;
@@ -34,6 +41,7 @@ class _FeedScreenState extends State<FeedScreen> {
     super.initState();
     _statsFuture = _communityService.getStats();
     _loadPosts();
+    _loadCurrentUser();
   }
 
   @override
@@ -41,6 +49,40 @@ class _FeedScreenState extends State<FeedScreen> {
     _searchController.dispose();
     _searchDebounce?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadCurrentUser() async {
+    try {
+      final profile = await _authService.getProfile();
+
+      debugPrint('[Community] Current user: ${profile.username}');
+
+      if (!mounted) return;
+
+      setState(() {
+        _currentUsername = profile.username;
+      });
+    } catch (error) {
+      debugPrint('[Community] Failed to load user: $error');
+    }
+  }
+
+  bool _isOwnPost(CommunityPost post) {
+    final isOwner =
+        _currentUsername != null &&
+        _currentUsername!.isNotEmpty &&
+        post.authorUsername == _currentUsername;
+
+    debugPrint(
+      '[Community Ownership] '
+      'Post ID: ${post.id} | '
+      'Author: ${post.authorUsername} | '
+      'Current user: $_currentUsername | '
+      'Owner: $isOwner | '
+      'Mobile API: ${_communityService.mobileApiAvailable}',
+    );
+
+    return isOwner;
   }
 
   void _loadPosts() {
@@ -70,12 +112,34 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
+  Future<void> _editPost(CommunityPost post) async {
+    if (!_isOwnPost(post)) return;
+
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: AppColors.whiteSolid,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) =>
+          CreatePostSheet(initialPost: post, onCreated: _refreshPosts),
+    );
+  }
+
   Future<void> _openComposer() async {
     await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.orangeLinen,
-      builder: (context) => CreatePostSheet(onCreated: _refreshPosts),
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: AppColors.whiteSolid,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => CreatePostSheet(onCreated: _refreshPosts),
     );
   }
 
@@ -88,6 +152,77 @@ class _FeedScreenState extends State<FeedScreen> {
       builder: (context) => PostDetailSheet(postId: post.id),
     );
     _refreshPosts();
+  }
+
+  Future<void> _deletePost(CommunityPost post) async {
+    if (!_isOwnPost(post)) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.whiteSolid,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        icon: const Icon(
+          Icons.delete_outline_rounded,
+          color: AppColors.redCherry,
+          size: 36,
+        ),
+        title: const Text(
+          'Delete post?',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.azureMartinique,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: const Text(
+          'This post will be permanently deleted. '
+          'This action cannot be undone.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.azureDolphin),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.azureSanMarino,
+              shape: const StadiumBorder(),
+            ),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.redCherry,
+              foregroundColor: AppColors.whiteSolid,
+              shape: const StadiumBorder(),
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    if (!_isOwnPost(post)) return;
+
+    try {
+      await _communityService.deletePost(post.id);
+
+      if (!mounted) return;
+
+      await _refreshPosts();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Post deleted successfully.')),
+      );
+    } catch (error) {
+      if (mounted) _showError(error);
+    }
   }
 
   Future<void> _toggleLike(CommunityPost post) async {
@@ -253,7 +388,20 @@ class _FeedScreenState extends State<FeedScreen> {
                         itemCount: filteredPosts.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 14),
                         itemBuilder: (context, index) => _PostCard(
+                          key: ValueKey(filteredPosts[index].id),
                           post: filteredPosts[index],
+
+                          onEdit:
+                              _communityService.mobileApiAvailable &&
+                                  _isOwnPost(filteredPosts[index])
+                              ? () => _editPost(filteredPosts[index])
+                              : null,
+
+                          onDelete:
+                              _communityService.mobileApiAvailable &&
+                                  _isOwnPost(filteredPosts[index])
+                              ? () => _deletePost(filteredPosts[index])
+                              : null,
                           onCommentsTap: _communityService.mobileApiAvailable
                               ? () => _openPost(filteredPosts[index])
                               : null,
@@ -749,6 +897,9 @@ class _PostCard extends StatefulWidget {
     required this.onLike,
     required this.onSave,
     required this.onAuthorTap,
+    this.onEdit,
+    this.onDelete,
+    super.key,
   });
 
   final CommunityPost post;
@@ -756,6 +907,9 @@ class _PostCard extends StatefulWidget {
   final Future<void> Function()? onLike;
   final Future<void> Function()? onSave;
   final VoidCallback? onAuthorTap;
+
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   State<_PostCard> createState() => _PostCardState();
@@ -796,8 +950,7 @@ class _PostCardState extends State<_PostCard> {
     final post = widget.post;
     final date = post.createdAt == null
         ? null
-        : MaterialLocalizations.of(context)
-              .formatShortDate(post.createdAt!.toLocal());
+        : formatCommunityTime(post.createdAt);
 
     return Container(
       padding: const EdgeInsets.all(17),
@@ -854,6 +1007,67 @@ class _PostCardState extends State<_PostCard> {
                   ],
                 ),
               ),
+
+              if (widget.onEdit != null || widget.onDelete != null)
+                PopupMenuButton<String>(
+                  tooltip: 'Post options',
+                  icon: const Icon(
+                    Icons.more_horiz_rounded,
+                    color: AppColors.azureMartinique,
+                  ),
+                  color: AppColors.whiteSolid,
+                  surfaceTintColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  onSelected: (value) {
+                    if (value == 'edit') {
+                      widget.onEdit?.call();
+                    } else if (value == 'delete') {
+                      widget.onDelete?.call();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (widget.onEdit != null)
+                      const PopupMenuItem<String>(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.edit_outlined,
+                              color: AppColors.azureSanMarino,
+                              size: 19,
+                            ),
+                            SizedBox(width: 12),
+                            Text(
+                              'Edit post',
+                              style: TextStyle(
+                                color: AppColors.azureMartinique,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (widget.onDelete != null)
+                      const PopupMenuItem<String>(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              color: AppColors.redCherry,
+                              size: 19,
+                            ),
+                            SizedBox(width: 12),
+                            Text(
+                              'Delete post',
+                              style: TextStyle(color: AppColors.redCherry),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
             ],
           ),
           if (post.content.isNotEmpty) ...[
@@ -867,22 +1081,9 @@ class _PostCardState extends State<_PostCard> {
               ),
             ),
           ],
-          if (post.imageUrl != null && post.imageUrl!.isNotEmpty) ...[
+          if (post.images.isNotEmpty) ...[
             const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(17),
-              child: AspectRatio(
-                aspectRatio: 4 / 3,
-                child: Image.network(
-                  post.imageUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const _ImagePlaceholder(),
-                  loadingBuilder: (context, child, progress) => progress == null
-                      ? child
-                      : const _ImagePlaceholder(isLoading: true),
-                ),
-              ),
-            ),
+            PostPhotoCarousel(key: ValueKey(post.id), images: post.images),
           ],
           if (post.taggedItems.isNotEmpty || post.outfitTags.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -895,7 +1096,7 @@ class _PostCardState extends State<_PostCard> {
                           (item) => _OutfitTag(
                             label: item.name,
                             imageUrl: item.photoUrl,
-                            onTap: () => _showTaggedItemDetail(context, item),
+                            onTap: () => showTaggedItemDetail(context, item),
                           ),
                         )
                         .toList()
@@ -1094,140 +1295,6 @@ class _OutfitTag extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-void _showTaggedItemDetail(BuildContext context, CommunityTaggedItem item) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      return SafeArea(
-        child: FractionallySizedBox(
-          heightFactor: 0.82,
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFFAF4),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Outfit Details',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  if (item.photoUrl != null && item.photoUrl!.isNotEmpty)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.network(
-                        item.photoUrl!,
-                        width: double.infinity,
-                        height: 250,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const SizedBox(
-                          height: 180,
-                          child: Center(child: Icon(Icons.image_not_supported)),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 20),
-                  Text(
-                    item.name,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF382849),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  _detailRow('Category', item.category),
-                  _detailRow('Color', item.color),
-                  _detailRow('Material', item.material),
-                  _detailRow(
-                    'Style',
-                    item.styles.isEmpty ? '-' : item.styles.join(', '),
-                  ),
-                  _detailRow('Store', item.store),
-                  _detailRow('Link', item.purchaseLink),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Wishlist integration will be available here.',
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
-Widget _detailRow(String label, String value) {
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 110,
-          child: Text(
-            label,
-            style: const TextStyle(color: Color(0xFF786A84), fontSize: 15),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value.isEmpty ? '-' : value,
-            style: const TextStyle(
-              color: Color(0xFF382849),
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _ImagePlaceholder extends StatelessWidget {
-  const _ImagePlaceholder({this.isLoading = false});
-
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.orangePearlBrush,
-      alignment: Alignment.center,
-      child: Icon(
-        isLoading
-            ? Icons.more_horiz_rounded
-            : Icons.image_not_supported_outlined,
-        color: AppColors.azureDolphin,
-        size: 34,
       ),
     );
   }
