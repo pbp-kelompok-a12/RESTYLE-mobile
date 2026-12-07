@@ -24,7 +24,8 @@ class _WeatherPreview extends StatelessWidget {
     final theme = weather?['theme']?.toString() ?? 'sunny';
     final condition = weather?['condition']?.toString();
     final temperature = weather?['temperature'];
-    final locationName = weather?['location']?.toString() ?? location?['name']?.toString();
+    final locationName =
+        weather?['location']?.toString() ?? location?['name']?.toString();
     final icon = switch (theme) {
       'sunny' => Icons.wb_sunny_rounded,
       'cloudy' || 'moderate' => Icons.cloud_rounded,
@@ -53,9 +54,7 @@ class _WeatherPreview extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isLoading
-                      ? 'Memuat cuaca...'
-                      : condition ?? 'Cuaca saat ini',
+                  isLoading ? 'Memuat cuaca...' : condition ?? 'Cuaca saat ini',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -75,32 +74,16 @@ class _WeatherPreview extends StatelessWidget {
                       fontSize: 12,
                     ),
                   )
-                else if (error != null)
-                  Text(
-                    error!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.whiteSolid,
-                      fontSize: 12,
-                    ),
-                  )
                 else if (isLoading)
                   const Text(
                     'Mengambil lokasi perangkat...',
-                    style: TextStyle(
-                      color: AppColors.whiteSolid,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: AppColors.whiteSolid, fontSize: 12),
                   )
                 else
                   const Text(
                     'Cari kota untuk melihat cuaca dan rekomendasi outfit.',
                     maxLines: 2,
-                    style: TextStyle(
-                      color: AppColors.whiteSolid,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: AppColors.whiteSolid, fontSize: 12),
                   ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -110,19 +93,31 @@ class _WeatherPreview extends StatelessWidget {
                     _WeatherAction(
                       label: location == null ? 'Pilih lokasi' : 'Ganti lokasi',
                       icon: Icons.location_on_outlined,
-                      onTap: isLoading ? null : () { onChooseLocation(); },
+                      onTap: isLoading
+                          ? null
+                          : () {
+                              onChooseLocation();
+                            },
                     ),
                     if (location == null && error != null)
                       _WeatherAction(
                         label: 'Coba GPS',
                         icon: Icons.my_location_rounded,
-                        onTap: isLoading ? null : () { onUseGps(); },
+                        onTap: isLoading
+                            ? null
+                            : () {
+                                onUseGps();
+                              },
                       ),
                     if (location != null)
                       _WeatherAction(
                         label: 'Perbarui',
                         icon: Icons.refresh_rounded,
-                        onTap: isLoading ? null : () { onRefresh(); },
+                        onTap: isLoading
+                            ? null
+                            : () {
+                                onRefresh();
+                              },
                       ),
                   ],
                 ),
@@ -147,20 +142,18 @@ class _WeatherPreview extends StatelessWidget {
 }
 
 List<Color> _weatherColors(String theme) => switch (theme) {
-      'sunny' => [AppColors.weatherSunnyStart, AppColors.weatherSunnyEnd],
-      'cloudy' || 'moderate' => [
-          AppColors.weatherCloudyStart,
-          AppColors.weatherCloudyEnd,
-        ],
-      'rainy' => [AppColors.weatherRainyStart, AppColors.weatherRainyEnd],
-      'drizzle' => [AppColors.weatherDrizzleStart, AppColors.weatherDrizzleEnd],
-      'thunderstorm' || 'stormy' => [
-          AppColors.weatherThunderstormStart,
-          AppColors.weatherThunderstormEnd,
-        ],
-      'snowy' => [AppColors.weatherSnowyStart, AppColors.weatherSnowyEnd],
-      _ => [AppColors.weatherNeutralStart, AppColors.weatherNeutralEnd],
-    };
+  'sunny' => [AppColors.weatherSunnyStart, AppColors.weatherSunnyEnd],
+  'cloudy' ||
+  'moderate' => [AppColors.weatherCloudyStart, AppColors.weatherCloudyEnd],
+  'rainy' => [AppColors.weatherRainyStart, AppColors.weatherRainyEnd],
+  'drizzle' => [AppColors.weatherDrizzleStart, AppColors.weatherDrizzleEnd],
+  'thunderstorm' || 'stormy' => [
+    AppColors.weatherThunderstormStart,
+    AppColors.weatherThunderstormEnd,
+  ],
+  'snowy' => [AppColors.weatherSnowyStart, AppColors.weatherSnowyEnd],
+  _ => [AppColors.weatherNeutralStart, AppColors.weatherNeutralEnd],
+};
 
 class _WeatherAction extends StatelessWidget {
   const _WeatherAction({
@@ -175,31 +168,31 @@ class _WeatherAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.white84,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 15, color: AppColors.azureMartinique),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: AppColors.azureMartinique,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+    color: AppColors.white84,
+    borderRadius: BorderRadius.circular(20),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: AppColors.azureMartinique),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.azureMartinique,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ForecastWeatherCard extends StatelessWidget {
@@ -256,9 +249,11 @@ class _ForecastWeatherCard extends StatelessWidget {
                   isLoading
                       ? 'Memuat prakiraan...'
                       : noData
-                          ? 'Prakiraan tidak tersedia'
-                          : condition ??
-                              (error == null ? 'Cuaca belum dimuat' : 'Cuaca gagal dimuat'),
+                      ? 'Prakiraan tidak tersedia'
+                      : condition ??
+                            (error == null
+                                ? 'Cuaca belum dimuat'
+                                : 'Cuaca gagal dimuat'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -305,10 +300,12 @@ class _ForecastWeatherCard extends StatelessWidget {
             onPressed: isLoading
                 ? null
                 : error != null
-                    ? onRetry
-                    : onChangeLocation,
+                ? onRetry
+                : onChangeLocation,
             icon: Icon(
-              error != null ? Icons.refresh_rounded : Icons.location_on_outlined,
+              error != null
+                  ? Icons.refresh_rounded
+                  : Icons.location_on_outlined,
               color: AppColors.whiteSolid,
             ),
             tooltip: error != null ? 'Coba lagi' : 'Ganti lokasi',
@@ -327,18 +324,18 @@ class _WeekArrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppColors.yellowPeachYellow,
-        shape: const CircleBorder(),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(icon, color: AppColors.azureSanMarino, size: 26),
-          ),
-        ),
-      );
+    color: AppColors.yellowPeachYellow,
+    shape: const CircleBorder(),
+    child: InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Icon(icon, color: AppColors.azureSanMarino, size: 26),
+      ),
+    ),
+  );
 }
 
 class _DayTile extends StatelessWidget {
@@ -360,107 +357,101 @@ class _DayTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 68,
-        child: Material(
-          color: AppColors.orangeLinen,
-          child: InkWell(
-            onTap: onTap,
+    height: 68,
+    child: Material(
+      color: AppColors.orangeLinen,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.azureSanMarino : AppColors.whiteSolid,
             borderRadius: BorderRadius.circular(18),
-            child: Container(
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.azureSanMarino
-                    : AppColors.whiteSolid,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: isSelected
-                      ? AppColors.azureSanMarino
-                      : AppColors.orangePearlBrush,
-                  width: isSelected ? 1.5 : 1,
-                ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    weekday,
-                    style: TextStyle(
-                      color: isSelected
-                          ? AppColors.whiteSolid
-                          : AppColors.azureDolphin,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Container(
-                    width: 27,
-                    height: 27,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isToday
-                          ? AppColors.yellowPeachYellow
-                          : AppColors.orangeLinenTransparent,
-                      shape: BoxShape.circle,
-                      border: isToday
-                          ? Border.all(color: AppColors.yellowPeachYellow)
-                          : null,
-                    ),
-                    child: Text(
-                      day,
-                      style: TextStyle(
-                        color: isToday
-                            ? AppColors.azureSanMarino
-                            : isSelected
-                                ? AppColors.whiteSolid
-                                : AppColors.azureMartinique,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  if (hasPlan) ...[
-                    const SizedBox(height: 3),
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: const BoxDecoration(
-                        color: AppColors.greenEcoLeaf,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+            border: Border.all(
+              color: isSelected
+                  ? AppColors.azureSanMarino
+                  : AppColors.orangePearlBrush,
+              width: isSelected ? 1.5 : 1,
             ),
           ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                weekday,
+                style: TextStyle(
+                  color: isSelected
+                      ? AppColors.whiteSolid
+                      : AppColors.azureDolphin,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Container(
+                width: 27,
+                height: 27,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isToday
+                      ? AppColors.yellowPeachYellow
+                      : AppColors.orangeLinenTransparent,
+                  shape: BoxShape.circle,
+                  border: isToday
+                      ? Border.all(color: AppColors.yellowPeachYellow)
+                      : null,
+                ),
+                child: Text(
+                  day,
+                  style: TextStyle(
+                    color: isToday
+                        ? AppColors.azureSanMarino
+                        : isSelected
+                        ? AppColors.whiteSolid
+                        : AppColors.azureMartinique,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (hasPlan) ...[
+                const SizedBox(height: 3),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: const BoxDecoration(
+                    color: AppColors.greenEcoLeaf,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _SelectedDaySlot extends StatelessWidget {
-  const _SelectedDaySlot({
-    this.slot,
-    this.itemsById = const {},
-    this.onTap,
-  })
-      : message = null,
-        onRetry = null,
-        loading = false;
+  const _SelectedDaySlot({this.slot, this.itemsById = const {}, this.onTap})
+    : message = null,
+      onRetry = null,
+      loading = false;
 
   const _SelectedDaySlot.loading()
-      : slot = null,
-        itemsById = const {},
-        onTap = null,
-        message = null,
-        onRetry = null,
-        loading = true;
+    : slot = null,
+      itemsById = const {},
+      onTap = null,
+      message = null,
+      onRetry = null,
+      loading = true;
 
   const _SelectedDaySlot.error({required this.message, required this.onRetry})
-      : slot = null,
-        itemsById = const {},
-        onTap = null,
-        loading = false;
+    : slot = null,
+      itemsById = const {},
+      onTap = null,
+      loading = false;
 
   final Map<String, dynamic>? slot;
   final Map<int, ClothingItem> itemsById;
@@ -502,24 +493,22 @@ class _SelectedDaySlot extends StatelessWidget {
                   ),
                 )
               : message != null
-                  ? _LoadError(message: message!, onRetry: onRetry!)
-                  : outfit == null
-                      ? const _EmptyPlan()
-                      : _PlannedOutfit(
-                          name: outfitName?.isNotEmpty == true
-                              ? outfitName!
-                              : 'Outfit terencana',
-                          status: status,
-                          tags: tags is List ? tags : const [],
-                          outfitItems: outfit['items'] is Map
-                              ? Map<String, dynamic>.from(
-                                  outfit['items'] as Map,
-                                )
-                              : const {},
-                          itemsById: itemsById,
-                        ),
+              ? _LoadError(message: message!, onRetry: onRetry!)
+              : outfit == null
+              ? const _EmptyPlan()
+              : _PlannedOutfit(
+                  name: outfitName?.isNotEmpty == true
+                      ? outfitName!
+                      : 'Outfit terencana',
+                  status: status,
+                  tags: tags is List ? tags : const [],
+                  outfitItems: outfit['items'] is Map
+                      ? Map<String, dynamic>.from(outfit['items'] as Map)
+                      : const {},
+                  itemsById: itemsById,
+                ),
+        ),
       ),
-      )
     );
   }
 }
@@ -529,27 +518,30 @@ class _EmptyPlan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.add_circle_outline_rounded,
-              color: AppColors.azurePoloBlue, size: 40),
-          SizedBox(height: 10),
-          Text(
-            'Belum ada outfit',
-            style: TextStyle(
-              color: AppColors.azureSanMarino,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'Outfit untuk hari terpilih akan muncul di sini.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.azureDolphin, fontSize: 12),
-          ),
-        ],
-      );
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Icon(
+        Icons.add_circle_outline_rounded,
+        color: AppColors.azurePoloBlue,
+        size: 40,
+      ),
+      SizedBox(height: 10),
+      Text(
+        'Belum ada outfit',
+        style: TextStyle(
+          color: AppColors.azureSanMarino,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      SizedBox(height: 4),
+      Text(
+        'Outfit untuk hari terpilih akan muncul di sini.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.azureDolphin, fontSize: 12),
+      ),
+    ],
+  );
 }
 
 class _PlannedOutfit extends StatelessWidget {
@@ -619,10 +611,7 @@ class _PlannedOutfit extends StatelessWidget {
             tags.map((tag) => tag.toString()).join(' · '),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.azureDolphin,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: AppColors.azureDolphin, fontSize: 13),
           ),
         ],
       ],
@@ -651,57 +640,54 @@ class _OutfitFlat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: height,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.orangeLinen,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            if (outerwear != null)
-              Expanded(
-                flex: 1,
-                child: Column(
-                  children: [
-                    Expanded(child: _OutfitPiece(item: outerwear)),
-                    if (dress == null) const Expanded(child: SizedBox.shrink()),
-                  ],
-                ),
-              ),
-            Expanded(
-              flex: 2,
-              child: Column(
-                children: [
-                  Expanded(
-                    flex: 4,
-                    child: _OutfitPiece(item: dress ?? top),
-                  ),
-                  if (dress == null)
-                    Expanded(flex: 5, child: _OutfitPiece(item: bottom)),
-                  Expanded(flex: 3, child: _OutfitPiece(item: shoes)),
-                ],
-              ),
+    height: height,
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: AppColors.orangeLinen,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      children: [
+        if (outerwear != null)
+          Expanded(
+            flex: 1,
+            child: Column(
+              children: [
+                Expanded(child: _OutfitPiece(item: outerwear)),
+                if (dress == null) const Expanded(child: SizedBox.shrink()),
+              ],
             ),
-            if (accessories.isNotEmpty)
-              Expanded(
-                flex: 1,
-                child: GridView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  itemCount: accessories.length.clamp(0, 4).toInt(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 4,
-                    mainAxisSpacing: 4,
-                  ),
-                  itemBuilder: (context, index) =>
-                      _OutfitPiece(item: accessories[index]),
-                ),
-              ),
-          ],
+          ),
+        Expanded(
+          flex: 2,
+          child: Column(
+            children: [
+              Expanded(flex: 4, child: _OutfitPiece(item: dress ?? top)),
+              if (dress == null)
+                Expanded(flex: 5, child: _OutfitPiece(item: bottom)),
+              Expanded(flex: 3, child: _OutfitPiece(item: shoes)),
+            ],
+          ),
         ),
-      );
+        if (accessories.isNotEmpty)
+          Expanded(
+            flex: 1,
+            child: GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: accessories.length.clamp(0, 4).toInt(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 4,
+                mainAxisSpacing: 4,
+              ),
+              itemBuilder: (context, index) =>
+                  _OutfitPiece(item: accessories[index]),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _OutfitPiece extends StatelessWidget {
@@ -764,16 +750,16 @@ class _PieceFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.orangePearlBrush),
-          ),
-        ),
-      );
+    child: Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.orangePearlBrush),
+      ),
+    ),
+  );
 }
 
 class _StatusPill extends StatelessWidget {
@@ -783,22 +769,20 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-          color: isWashing ? AppColors.pillWashingBg : AppColors.pillReadyBg,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          isWashing ? 'Dicuci' : 'Siap',
-          style: TextStyle(
-            color: isWashing
-                ? AppColors.pillWashingText
-                : AppColors.pillReadyText,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: isWashing ? AppColors.pillWashingBg : AppColors.pillReadyBg,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      isWashing ? 'Dicuci' : 'Siap',
+      style: TextStyle(
+        color: isWashing ? AppColors.pillWashingText : AppColors.pillReadyText,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }
 
 class _LoadError extends StatelessWidget {
@@ -809,27 +793,223 @@ class _LoadError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.cloud_off_rounded,
-              color: AppColors.azureDolphin, size: 32),
-          const SizedBox(height: 8),
-          Text(
-            message,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.azureDolphin, fontSize: 12),
-          ),
-          TextButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded, size: 16),
-            label: const Text('Coba lagi'),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.azureSanMarino,
-            ),
-          ),
-        ],
-      );
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      const Icon(
+        Icons.cloud_off_rounded,
+        color: AppColors.azureDolphin,
+        size: 32,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        message,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: AppColors.azureDolphin, fontSize: 12),
+      ),
+      TextButton.icon(
+        onPressed: onRetry,
+        icon: const Icon(Icons.refresh_rounded, size: 16),
+        label: const Text('Coba lagi'),
+        style: TextButton.styleFrom(foregroundColor: AppColors.azureSanMarino),
+      ),
+    ],
+  );
 }
 
+class _LaundryScheduleCard extends StatelessWidget {
+  const _LaundryScheduleCard({
+    required this.weekdays,
+    required this.durationDays,
+    required this.isLoading,
+    required this.loadError,
+    required this.onToggleWeekday,
+    required this.onDurationChange,
+    required this.onRetry,
+  });
+
+  final List<int> weekdays;
+  final int durationDays;
+  final bool isLoading;
+  final String? loadError;
+  final ValueChanged<int> onToggleWeekday;
+  final ValueChanged<int> onDurationChange;
+  final VoidCallback onRetry;
+
+  static const _weekdayLabels = [
+    'Sen',
+    'Sel',
+    'Rab',
+    'Kam',
+    'Jum',
+    'Sab',
+    'Min',
+  ];
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.whiteSolid,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: AppColors.orangePearlBrush),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.local_laundry_service_outlined,
+              color: AppColors.azureSanMarino,
+              size: 22,
+            ),
+            const SizedBox(width: 9),
+            const Expanded(
+              child: Text(
+                'Jadwal laundry',
+                style: TextStyle(
+                  color: AppColors.azureMartinique,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (isLoading)
+          const LinearProgressIndicator(
+            color: AppColors.azureSanMarino,
+            backgroundColor: AppColors.orangePearlBrush,
+          )
+        else if (loadError != null)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  loadError!,
+                  style: const TextStyle(
+                    color: AppColors.azureDolphin,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Coba lagi'),
+              ),
+            ],
+          )
+        else ...[
+          Text(
+            'Item yang direncanakan masuk cucian keesokan harinya, lalu siap '
+            'kembali $durationDays hari setelah jadwal laundry berikutnya.',
+            style: TextStyle(
+              color: AppColors.azureDolphin,
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 5,
+            runSpacing: 4,
+            children: List.generate(_weekdayLabels.length, (day) {
+              final selected = weekdays.contains(day);
+              return ChoiceChip(
+                label: Text(_weekdayLabels[day]),
+                selected: selected,
+                showCheckmark: false,
+                onSelected: (_) => onToggleWeekday(day),
+                selectedColor: AppColors.azureSanMarino,
+                backgroundColor: AppColors.orangeLinen,
+                labelStyle: TextStyle(
+                  color: selected
+                      ? AppColors.whiteSolid
+                      : AppColors.azureMartinique,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                side: BorderSide(
+                  color: selected
+                      ? AppColors.azureSanMarino
+                      : AppColors.orangePearlBrush,
+                ),
+                shape: const StadiumBorder(),
+              );
+            }),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Durasi laundry',
+                  style: TextStyle(
+                    color: AppColors.azureMartinique,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              _LaundryDurationButton(
+                icon: Icons.remove_rounded,
+                onPressed: durationDays > 1 ? () => onDurationChange(-1) : null,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  '$durationDays hari',
+                  style: const TextStyle(
+                    color: AppColors.azureSanMarino,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              _LaundryDurationButton(
+                icon: Icons.add_rounded,
+                onPressed: durationDays < 31 ? () => onDurationChange(1) : null,
+              ),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class _LaundryDurationButton extends StatelessWidget {
+  const _LaundryDurationButton({required this.icon, required this.onPressed});
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.yellowPeachYellow,
+    shape: const CircleBorder(),
+    child: InkWell(
+      onTap: onPressed,
+      customBorder: const CircleBorder(),
+      child: SizedBox(
+        width: 32,
+        height: 32,
+        child: Icon(
+          icon,
+          size: 18,
+          color: onPressed == null
+              ? AppColors.azure57
+              : AppColors.azureSanMarino,
+        ),
+      ),
+    ),
+  );
+}
