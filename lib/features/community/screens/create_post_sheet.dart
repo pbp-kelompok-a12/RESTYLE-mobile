@@ -1,11 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-
-import 'dart:typed_data';
 
 import '../../../core/constants/app_colors.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
+import '../widgets/closet_tag_picker.dart';
 
 class CreatePostSheet extends StatefulWidget {
   const CreatePostSheet({required this.onCreated, super.key});
@@ -18,231 +19,335 @@ class CreatePostSheet extends StatefulWidget {
 
 class _CreatePostSheetState extends State<CreatePostSheet> {
   final CommunityService _service = CommunityService();
-  final TextEditingController _content = TextEditingController();
-  final ImagePicker _picker = ImagePicker();
-  late Future<List<CommunityTaggedItem>> _itemsFuture;
-  final Set<int> _selectedItems = {};
-  XFile? _photo;
-  bool _submitting = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _itemsFuture = _service.getClosetItems();
-  }
+  final TextEditingController _controller = TextEditingController();
+
+  final ImagePicker _picker = ImagePicker();
+
+  final Map<int, CommunityTaggedItem> _selectedItems = {};
+
+  Uint8List? _photoBytes;
+  String? _photoName;
+
+  bool _isSubmitting = false;
+
+  bool get _canSubmit => !_isSubmitting && _controller.text.trim().isNotEmpty;
 
   @override
   void dispose() {
-    _content.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
+  // Select a photo from the device.
   Future<void> _pickPhoto() async {
-    final photo = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 86,
-    );
-    if (photo != null && mounted) setState(() => _photo = photo);
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 86,
+      );
+
+      if (photo == null) return;
+
+      final bytes = await photo.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        _photoBytes = bytes;
+        _photoName = photo.name;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Unable to select photo.')));
+    }
   }
 
+  // Remove selected photo.
+  void _removePhoto() {
+    setState(() {
+      _photoBytes = null;
+      _photoName = null;
+    });
+  }
+
+  // Reuse the same closet picker as Comment Composer.
+  Future<void> _selectClosetItems() async {
+    final selected = await showModalBottomSheet<Map<int, CommunityTaggedItem>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.orangeLinen,
+      showDragHandle: true,
+      builder: (_) => ClosetTagPicker(initialSelection: _selectedItems),
+    );
+
+    if (selected == null || !mounted) return;
+
+    setState(() {
+      _selectedItems
+        ..clear()
+        ..addAll(selected);
+    });
+  }
+
+  // Submit the post to Django.
   Future<void> _submit() async {
-    if (_content.text.trim().isEmpty || _submitting) return;
-    setState(() => _submitting = true);
+    if (!_canSubmit) return;
+
+    setState(() => _isSubmitting = true);
+
     try {
       await _service.createPost(
-        content: _content.text.trim(),
-        taggedItemIds: _selectedItems.toList(),
-        photoBytes: _photo == null
-            ? null
-            : Uint8List.fromList(await _photo!.readAsBytes()),
-        photoName: _photo?.name,
+        content: _controller.text.trim(),
+        taggedItemIds: _selectedItems.keys.toList(),
+        photoBytes: _photoBytes,
+        photoName: _photoName,
       );
+
       if (!mounted) return;
+
+      final onCreated = widget.onCreated;
+
       Navigator.pop(context, true);
-      widget.onCreated();
+
+      onCreated();
     } catch (error) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error.toString().replaceFirst('Exception: ', '')),
         ),
       );
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottomInset),
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: SafeArea(
         child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            20 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Composer header.
               Row(
                 children: [
                   const Expanded(
                     child: Text(
-                      'Share an outfit',
+                      'Create post',
                       style: TextStyle(
-                        color: AppColors.azureMartinique,
-                        fontSize: 22,
+                        color: AppColors.azureSanMarino,
+                        fontSize: 21,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close',
-                    onPressed: _submitting
+                    onPressed: _isSubmitting
                         ? null
                         : () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppColors.azureMartinique,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+
+              const SizedBox(height: 16),
+
+              // Post content.
               TextField(
-                controller: _content,
+                controller: _controller,
+                enabled: !_isSubmitting,
                 onChanged: (_) => setState(() {}),
-                minLines: 3,
-                maxLines: 6,
+                minLines: 4,
+                maxLines: 8,
                 maxLength: 1000,
-                autofocus: true,
+                style: const TextStyle(
+                  color: AppColors.azureMartinique,
+                  fontSize: 16,
+                  height: 1.4,
+                ),
                 decoration: InputDecoration(
-                  hintText: 'What are you wearing today?',
+                  hintText: 'Share your outfit ideas...',
+                  hintStyle: const TextStyle(color: AppColors.azureDolphin),
                   filled: true,
                   fillColor: AppColors.whiteSolid,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(
+                      color: AppColors.orangePearlBrush,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(
+                      color: AppColors.orangePearlBrush,
+                    ),
                   ),
                 ),
               ),
-              if (_photo != null) ...[
-                const SizedBox(height: 8),
-                FutureBuilder<Uint8List>(
-                  future: _photo!.readAsBytes(),
-                  builder: (context, snapshot) => snapshot.hasData
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.memory(
-                            snapshot.data!,
-                            height: 170,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      : const LinearProgressIndicator(),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () => setState(() => _photo = null),
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    label: const Text('Remove photo'),
-                  ),
+
+              // Selected photo preview.
+              if (_photoBytes != null) ...[
+                const SizedBox(height: 10),
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.memory(
+                        _photoBytes!,
+                        width: double.infinity,
+                        height: 220,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: IconButton(
+                        onPressed: _isSubmitting ? null : _removePhoto,
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.whiteSolid,
+                          foregroundColor: AppColors.azureMartinique,
+                        ),
+                        icon: const Icon(Icons.close_rounded),
+                        tooltip: 'Remove photo',
+                      ),
+                    ),
+                  ],
                 ),
               ],
-              const SizedBox(height: 8),
-              Row(
+
+              // Selected closet items.
+              if (_selectedItems.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'Tagged closet items '
+                  '(${_selectedItems.length}/5)',
+                  style: const TextStyle(
+                    color: AppColors.azureMartinique,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: _selectedItems.values.map((item) {
+                    return InputChip(
+                      backgroundColor: AppColors.orangeLinen,
+                      label: Text(
+                        item.name,
+                        style: const TextStyle(
+                          color: AppColors.azureMartinique,
+                        ),
+                      ),
+                      avatar: item.photoUrl != null && item.photoUrl!.isNotEmpty
+                          ? CircleAvatar(
+                              backgroundImage: NetworkImage(item.photoUrl!),
+                              onBackgroundImageError: (_, _) {},
+                            )
+                          : const Icon(
+                              Icons.checkroom_rounded,
+                              size: 17,
+                              color: AppColors.azureSanMarino,
+                            ),
+                      onDeleted: _isSubmitting
+                          ? null
+                          : () =>
+                                setState(() => _selectedItems.remove(item.id)),
+                    );
+                  }).toList(),
+                ),
+              ],
+
+              const SizedBox(height: 14),
+
+              const Divider(color: AppColors.azurePoloBlue),
+
+              const SizedBox(height: 6),
+
+              // Photo and closet-tagging actions.
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: _submitting ? null : _pickPhoto,
-                    icon: const Icon(Icons.image_outlined),
-                    label: Text(_photo == null ? 'Photo' : 'Change photo'),
+                    onPressed: _isSubmitting ? null : _pickPhoto,
+                    icon: const Icon(Icons.image_outlined, size: 18),
+                    label: Text(_photoBytes == null ? 'Photo' : 'Change photo'),
+                    style: _outlineStyle(),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${_selectedItems.length}/5 closet tags',
-                    style: const TextStyle(color: AppColors.azureDolphin),
+                  OutlinedButton.icon(
+                    onPressed: _isSubmitting ? null : _selectClosetItems,
+                    icon: const Icon(Icons.checkroom_rounded, size: 18),
+                    label: const Text('Tag closet items'),
+                    style: _outlineStyle(),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              const Text(
-                'Tag closet items',
-                style: TextStyle(
-                  color: AppColors.azureMartinique,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              FutureBuilder<List<CommunityTaggedItem>>(
-                future: _itemsFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return Text(
-                      'Closet items could not be loaded: ${snapshot.error}',
-                      style: const TextStyle(color: AppColors.redCherry),
-                    );
-                  }
-                  final items = snapshot.data ?? const [];
-                  if (items.isEmpty) {
-                    return const Text(
-                      'Your closet is empty. You can publish without tags.',
-                      style: TextStyle(color: AppColors.azureDolphin),
-                    );
-                  }
-                  return Wrap(
-                    spacing: 7,
-                    runSpacing: 5,
-                    children: items.map((item) {
-                      final selected = _selectedItems.contains(item.id);
-                      return FilterChip(
-                        label: Text(item.name),
-                        selected: selected,
-                        onSelected:
-                            _submitting ||
-                                (!selected && _selectedItems.length >= 5)
-                            ? null
-                            : (value) => setState(() {
-                                if (value) {
-                                  _selectedItems.add(item.id);
-                                } else {
-                                  _selectedItems.remove(item.id);
-                                }
-                              }),
-                        selectedColor: AppColors.yellowPeachYellow,
-                        checkmarkColor: AppColors.azureMartinique,
-                      );
-                    }).toList(),
-                  );
-                },
-              ),
+
               const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _submitting || _content.text.trim().isEmpty
-                      ? null
-                      : _submit,
-                  icon: _submitting
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.send_rounded),
-                  label: Text(_submitting ? 'Posting…' : 'Post'),
+
+              // Submit button.
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: _canSubmit ? _submit : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.azureSanMarino,
                     foregroundColor: AppColors.whiteSolid,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 13,
+                    ),
                   ),
+                  child: _isSubmitting
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.whiteSolid,
+                          ),
+                        )
+                      : const Text(
+                          'Post',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  ButtonStyle _outlineStyle() {
+    return OutlinedButton.styleFrom(
+      foregroundColor: AppColors.azureMartinique,
+      side: const BorderSide(color: AppColors.azureSanMarino),
+      shape: const StadiumBorder(),
     );
   }
 }

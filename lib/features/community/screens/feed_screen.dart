@@ -1,4 +1,4 @@
-import '../widgets/add_to_wishlist_button.dart';
+import '../widgets/tagged_item_detail.dart';
 
 import 'dart:async';
 
@@ -76,8 +76,13 @@ class _FeedScreenState extends State<FeedScreen> {
     await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.orangeLinen,
-      builder: (context) => CreatePostSheet(onCreated: _refreshPosts),
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: AppColors.whiteSolid,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => CreatePostSheet(onCreated: _refreshPosts),
     );
   }
 
@@ -897,7 +902,7 @@ class _PostCardState extends State<_PostCard> {
                           (item) => _OutfitTag(
                             label: item.name,
                             imageUrl: item.photoUrl,
-                            onTap: () => _showTaggedItemDetail(context, item),
+                            onTap: () => showTaggedItemDetail(context, item),
                           ),
                         )
                         .toList()
@@ -1101,138 +1106,6 @@ class _OutfitTag extends StatelessWidget {
   }
 }
 
-void _showTaggedItemDetail(BuildContext context, CommunityTaggedItem item) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      return SafeArea(
-        child: FractionallySizedBox(
-          heightFactor: 0.82,
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFFAF4),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Outfit Details',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  if (item.photoUrl != null && item.photoUrl!.isNotEmpty)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.network(
-                        item.photoUrl!,
-                        width: double.infinity,
-                        height: 250,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const SizedBox(
-                          height: 180,
-                          child: Center(child: Icon(Icons.image_not_supported)),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 20),
-                  Text(
-                    item.name,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF382849),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  _detailRow('Category', item.category),
-                  _detailRow('Color', item.color),
-                  _detailRow('Material', item.material),
-                  _detailRow(
-                    'Style',
-                    item.styles.isEmpty ? '-' : item.styles.join(', '),
-                  ),
-                  _detailRow('Store', item.store),
-                  _detailRow('Link', item.purchaseLink),
-                  const SizedBox(height: 18),
-                  AddToWishlistButton(item: item),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
-Widget _detailRow(String label, String value) {
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 110,
-          child: Text(
-            label,
-            style: const TextStyle(color: Color(0xFF786A84), fontSize: 15),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value.isEmpty ? '-' : value,
-            style: const TextStyle(
-              color: Color(0xFF382849),
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _ImagePlaceholder extends StatelessWidget {
-  const _ImagePlaceholder({this.isLoading = false});
-
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.orangePearlBrush,
-      alignment: Alignment.center,
-      child: Icon(
-        isLoading
-            ? Icons.more_horiz_rounded
-            : Icons.image_not_supported_outlined,
-        color: AppColors.azureDolphin,
-        size: 34,
-      ),
-    );
-  }
-}
-
 class _FeedMessage extends StatelessWidget {
   const _FeedMessage({
     required this.icon,
@@ -1289,6 +1162,27 @@ class _FeedMessage extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ImagePlaceholder extends StatelessWidget {
+  const _ImagePlaceholder({this.isLoading = false});
+
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.orangePearlBrush,
+      alignment: Alignment.center,
+      child: Icon(
+        isLoading
+            ? Icons.more_horiz_rounded
+            : Icons.image_not_supported_outlined,
+        color: AppColors.azureDolphin,
+        size: 34,
       ),
     );
   }

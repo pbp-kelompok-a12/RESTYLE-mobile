@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
+import '../widgets/comment_composer.dart';
+import '../widgets/tagged_item_detail.dart';
 
 class PostDetailSheet extends StatefulWidget {
   const PostDetailSheet({required this.postId, super.key});
@@ -15,24 +17,12 @@ class PostDetailSheet extends StatefulWidget {
 
 class _PostDetailSheetState extends State<PostDetailSheet> {
   final CommunityService _service = CommunityService();
-  final TextEditingController _replyController = TextEditingController();
-  final FocusNode _replyFocus = FocusNode();
-  late Future<CommunityPostDetail> _detailFuture;
-  int? _parentId;
-  String? _replyingTo;
-  bool _sending = false;
 
+  late Future<CommunityPostDetail> _detailFuture;
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _replyController.dispose();
-    _replyFocus.dispose();
-    super.dispose();
   }
 
   void _load() => _detailFuture = _service.getPost(widget.postId);
@@ -44,44 +34,26 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
     } catch (_) {}
   }
 
-  Future<void> _sendReply() async {
-    final content = _replyController.text.trim();
-    if (content.isEmpty || _sending) return;
-    setState(() => _sending = true);
-    try {
-      await _service.createComment(
-        postId: widget.postId,
-        content: content,
-        parentId: _parentId,
-      );
-      _replyController.clear();
-      if (mounted) {
-        setState(() {
-          _parentId = null;
-          _replyingTo = null;
-          _load();
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
+  Future<void> _openCommentComposer({CommunityComment? replyTo}) async {
+    final created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: AppColors.whiteSolid,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => CommentComposer(postId: widget.postId, replyTo: replyTo),
+    );
+
+    if (created == true && mounted) {
+      await _reload();
     }
   }
 
   void _replyTo(CommunityComment comment) {
-    setState(() {
-      // Backend keeps replies one level deep. A reply to a reply attaches to its root.
-      _parentId = comment.parentId ?? comment.id;
-      _replyingTo = comment.authorUsername;
-    });
-    _replyFocus.requestFocus();
+    _openCommentComposer(replyTo: comment);
   }
 
   Future<void> _likeComment(CommunityComment comment) async {
@@ -216,69 +188,53 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
                 },
               ),
             ),
-            if (_replyingTo != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 5),
-                child: Row(
-                  children: [
-                    Expanded(child: Text('Replying to @$_replyingTo')),
-                    IconButton(
-                      tooltip: 'Cancel reply',
-                      onPressed: () => setState(() {
-                        _replyingTo = null;
-                        _parentId = null;
-                      }),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-              ),
+
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                8,
-                16,
-                12 + MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _replyController,
-                      focusNode: _replyFocus,
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: 500,
-                      decoration: InputDecoration(
-                        hintText: 'Write a reply…',
-                        counterText: '',
-                        filled: true,
-                        fillColor: AppColors.whiteSolid,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: InkWell(
+                onTap: () => _openCommentComposer(),
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 13,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.whiteSolid,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.azurePoloBlue),
+                  ),
+                  child: const Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Write a comment...',
+                          style: TextStyle(
+                            color: AppColors.azureDolphin,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
-                    ),
+                      Icon(
+                        Icons.image_outlined,
+                        color: AppColors.azureSanMarino,
+                        size: 21,
+                      ),
+                      SizedBox(width: 12),
+                      Icon(
+                        Icons.checkroom_rounded,
+                        color: AppColors.azureSanMarino,
+                        size: 21,
+                      ),
+                      SizedBox(width: 12),
+                      Icon(
+                        Icons.send_rounded,
+                        color: AppColors.azureSanMarino,
+                        size: 21,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: _sending ? null : _sendReply,
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.azureSanMarino,
-                      foregroundColor: AppColors.whiteSolid,
-                    ),
-                    icon: _sending
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send_rounded),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -364,6 +320,67 @@ class _CommentTile extends StatelessWidget {
               ),
             ),
           ),
+
+          // Display comment photo.
+          if (comment.photoUrl != null && comment.photoUrl!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 40, top: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.network(
+                  comment.photoUrl!,
+                  width: 240,
+                  height: 180,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 240,
+                    height: 120,
+                    color: AppColors.orangePearlBrush,
+                    child: const Center(
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        color: AppColors.azureDolphin,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // Display tagged closet items.
+          if (comment.taggedItems.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 40, top: 10),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: comment.taggedItems.map((item) {
+                  return ActionChip(
+                    onPressed: () => showTaggedItemDetail(context, item),
+                    backgroundColor: AppColors.orangeLinen,
+                    side: const BorderSide(color: AppColors.orangePearlBrush),
+                    avatar: item.photoUrl != null && item.photoUrl!.isNotEmpty
+                        ? CircleAvatar(
+                            backgroundImage: NetworkImage(item.photoUrl!),
+                            onBackgroundImageError: (_, _) {},
+                          )
+                        : const Icon(
+                            Icons.checkroom_rounded,
+                            size: 17,
+                            color: AppColors.azureSanMarino,
+                          ),
+                    label: Text(
+                      item.name,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.azureMartinique,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+
           Padding(
             padding: const EdgeInsets.only(left: 38),
             child: TextButton(

@@ -174,6 +174,7 @@ class CommunityComment {
   final DateTime? createdAt;
   final int likesCount;
   final bool isLiked;
+  final List<CommunityTaggedItem> taggedItems;
   final List<CommunityComment> replies;
 
   const CommunityComment({
@@ -187,6 +188,7 @@ class CommunityComment {
     this.photoUrl,
     this.createdAt,
     this.isLiked = false,
+    this.taggedItems = const [],
     this.replies = const [],
   });
 
@@ -204,6 +206,13 @@ class CommunityComment {
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()),
       likesCount: CommunityPost._toInt(json['likes_count']),
       isLiked: json['is_liked'] == true,
+      taggedItems: (json['tagged_items'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map(
+            (item) =>
+                CommunityTaggedItem.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList(),
       replies: (json['replies'] as List<dynamic>? ?? const [])
           .map(
             (reply) => CommunityComment.fromJson(
