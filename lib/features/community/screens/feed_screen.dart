@@ -1,3 +1,5 @@
+import '../widgets/add_to_wishlist_button.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1170,10 +1172,8 @@ void _showTaggedItemDetail(BuildContext context, CommunityTaggedItem item) {
                   _detailRow('Store', item.store),
                   _detailRow('Link', item.purchaseLink),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Wishlist integration will be available here.',
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
+                  AddToWishlistButton(item: item),
+                  const SizedBox(height: 16),
                 ],
               ),
             ),

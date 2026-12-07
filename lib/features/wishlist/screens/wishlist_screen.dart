@@ -7,7 +7,9 @@ import '../widgets/wishlist_item_card.dart';
 import '../widgets/wishlist_modals.dart';
 
 class WishlistScreen extends StatefulWidget {
-  const WishlistScreen({super.key});
+  const WishlistScreen({this.isActive = true, super.key});
+
+  final bool isActive;
 
   @override
   State<WishlistScreen> createState() => _WishlistScreenState();
@@ -70,6 +72,15 @@ class _WishlistScreenState extends State<WishlistScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant WishlistScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.isActive && !oldWidget.isActive) {
+      _loadWishlist();
+    }
+  }
+
+  @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
@@ -99,11 +110,14 @@ class _WishlistScreenState extends State<WishlistScreen> {
   List<WishlistItem> get _filteredItems {
     final query = _searchCtrl.text.trim().toLowerCase();
     return _allItems.where((item) {
-      final matchCat = _selectedCategory.isEmpty ||
+      final matchCat =
+          _selectedCategory.isEmpty ||
           item.category.toLowerCase() == _selectedCategory.toLowerCase();
-      final matchColor = _selectedColor.isEmpty ||
+      final matchColor =
+          _selectedColor.isEmpty ||
           item.color.toLowerCase() == _selectedColor.toLowerCase();
-      final matchStyle = _selectedStyle.isEmpty ||
+      final matchStyle =
+          _selectedStyle.isEmpty ||
           item.styleTag.toLowerCase() == _selectedStyle.toLowerCase();
       final matchStatCard = !_onlyShowMatches || item.hasMatch;
 
@@ -114,9 +128,11 @@ class _WishlistScreenState extends State<WishlistScreen> {
         matchStatus = !item.hasMatch;
       }
 
-      final statusText =
-          item.hasMatch ? 'similar item found' : 'no similar item found';
-      final matchSearch = query.isEmpty ||
+      final statusText = item.hasMatch
+          ? 'similar item found'
+          : 'no similar item found';
+      final matchSearch =
+          query.isEmpty ||
           item.name.toLowerCase().contains(query) ||
           item.color.toLowerCase().contains(query) ||
           item.styleTag.toLowerCase().contains(query) ||
@@ -150,10 +166,8 @@ class _WishlistScreenState extends State<WishlistScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => WishlistFormModal(
-        existingItem: item,
-        onSaved: _loadWishlist,
-      ),
+      builder: (_) =>
+          WishlistFormModal(existingItem: item, onSaved: _loadWishlist),
     );
   }
 
@@ -395,14 +409,14 @@ class _WishlistScreenState extends State<WishlistScreen> {
                               : AppColors.orangePearlBrush,
                         ),
                         labelStyle: TextStyle(
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                           color: AppColors.azureMartinique,
                         ),
                         shape: const StadiumBorder(),
-                        onSelected: (_) => setState(
-                          () => _selectedCategory = cat['value']!,
-                        ),
+                        onSelected: (_) =>
+                            setState(() => _selectedCategory = cat['value']!),
                       ),
                     );
                   }).toList(),
@@ -450,14 +464,16 @@ class _WishlistScreenState extends State<WishlistScreen> {
                       hint: 'Color',
                       value: _selectedColor,
                       items: _colors,
-                      onChanged: (v) => setState(() => _selectedColor = v ?? ''),
+                      onChanged: (v) =>
+                          setState(() => _selectedColor = v ?? ''),
                     ),
                     const SizedBox(width: 8),
                     _filterDropdown(
                       hint: 'Style',
                       value: _selectedStyle,
                       items: _styles,
-                      onChanged: (v) => setState(() => _selectedStyle = v ?? ''),
+                      onChanged: (v) =>
+                          setState(() => _selectedStyle = v ?? ''),
                     ),
                     const SizedBox(width: 8),
                     _filterDropdown(
@@ -507,8 +523,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
               else if (_allItems.isEmpty)
                 _stateCard(
                   title: 'Your wishlist is empty',
-                  subtitle:
-                      'Your wishlist is empty. Select "Add to wishlist" to save your first item.',
+                  subtitle: 'Your wishlist is empty. Select "Add to wishlist" to save your first item.',
                   buttonText: '+ Add to wishlist',
                   onAction: () => _openFormModal(),
                 )
@@ -688,10 +703,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.azureDolphin,
-            ),
+            style: const TextStyle(fontSize: 13, color: AppColors.azureDolphin),
           ),
           const SizedBox(height: 18),
           ElevatedButton(
