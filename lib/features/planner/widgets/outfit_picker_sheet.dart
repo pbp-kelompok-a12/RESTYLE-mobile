@@ -10,6 +10,8 @@ class _OutfitPickerSheet extends StatefulWidget {
     required this.weatherLocation,
     required this.currentWeather,
     required this.onPickLocation,
+    required this.onActionStart,
+    required this.onActionError,
   });
 
   final PlannerService service;
@@ -20,6 +22,8 @@ class _OutfitPickerSheet extends StatefulWidget {
   final Map<String, dynamic>? weatherLocation;
   final Map<String, dynamic>? currentWeather;
   final Future<Map<String, dynamic>?> Function() onPickLocation;
+  final VoidCallback onActionStart;
+  final ValueChanged<String> onActionError;
 
   @override
   State<_OutfitPickerSheet> createState() => _OutfitPickerSheetState();
@@ -60,11 +64,13 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
     });
     try {
       final today = DateTime.now();
-      final isToday = widget.date.year == today.year &&
+      final isToday =
+          widget.date.year == today.year &&
           widget.date.month == today.month &&
           widget.date.day == today.day;
       final current = widget.currentWeather;
-      final sameCurrentLocation = current != null &&
+      final sameCurrentLocation =
+          current != null &&
           (current['latitude'] as num?)?.toDouble() ==
               (location['latitude'] as num).toDouble() &&
           (current['longitude'] as num?)?.toDouble() ==
@@ -105,7 +111,9 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
     for (final entry in pieces.entries) {
       if (entry.key == 'accessories') {
         if (entry.value is List) {
-          ids.addAll((entry.value as List).whereType<num>().map((id) => id.toInt()));
+          ids.addAll(
+            (entry.value as List).whereType<num>().map((id) => id.toInt()),
+          );
         }
       } else if (entry.value is num) {
         ids.add((entry.value as num).toInt());
@@ -117,12 +125,20 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
         .map((weather) => weather.toSet())
         .toList();
     if (preferences.isEmpty) return null;
-    final common = preferences.skip(1).fold<Set<String>>(
-      preferences.first,
-      (shared, weather) => shared.intersection(weather),
-    );
+    final common = preferences
+        .skip(1)
+        .fold<Set<String>>(
+          preferences.first,
+          (shared, weather) => shared.intersection(weather),
+        );
     const order = [
-      'Hot', 'Stormy', 'Cool', 'Moderate', 'Rainy', 'Drizzle', 'Thunderstorm'
+      'Hot',
+      'Stormy',
+      'Cool',
+      'Moderate',
+      'Rainy',
+      'Drizzle',
+      'Thunderstorm',
     ];
     for (final weather in order) {
       if (common.contains(weather)) return weather;
@@ -138,8 +154,11 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
     final recommended = _outfits
         .where((outfit) => _outfitWeatherCategory(outfit) == category)
         .toList();
-    recommended.sort((a, b) =>
-        (a['status'] == 'ready' ? 0 : 1).compareTo(b['status'] == 'ready' ? 0 : 1));
+    recommended.sort(
+      (a, b) => (a['status'] == 'ready' ? 0 : 1).compareTo(
+        b['status'] == 'ready' ? 0 : 1,
+      ),
+    );
     return recommended.take(3).toList();
   }
 
@@ -225,10 +244,10 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
               _forecastError != null
                   ? 'Prakiraan tidak tersedia. Coba muat ulang cuaca.'
                   : _weatherLocation == null
-                      ? 'Pilih lokasi untuk melihat rekomendasi cuaca.'
-                      : _forecast?['no_data'] == true
-                          ? 'Prakiraan belum tersedia untuk tanggal ini.'
-                          : 'Belum ada outfit yang cocok dengan cuaca ini.',
+                  ? 'Pilih lokasi untuk melihat rekomendasi cuaca.'
+                  : _forecast?['no_data'] == true
+                  ? 'Prakiraan belum tersedia untuk tanggal ini.'
+                  : 'Belum ada outfit yang cocok dengan cuaca ini.',
               style: const TextStyle(
                 color: AppColors.azureDolphin,
                 fontSize: 12,
@@ -279,14 +298,15 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
       final rawOutfits = response['outfits'];
       final outfits = rawOutfits is List
           ? rawOutfits
-              .whereType<Map>()
-              .map((outfit) => Map<String, dynamic>.from(outfit))
-              .toList()
+                .whereType<Map>()
+                .map((outfit) => Map<String, dynamic>.from(outfit))
+                .toList()
           : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
         _outfits = outfits;
-        _selectedId = (response['selected_id'] as num?)?.toInt() ??
+        _selectedId =
+            (response['selected_id'] as num?)?.toInt() ??
             widget.currentOutfitId;
         _isLoading = false;
       });
@@ -307,15 +327,20 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
       _isSaving = true;
       _error = null;
     });
+    widget.onActionStart();
     try {
       await widget.service.savePlan(widget.date, id);
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) {
+        Navigator.of(context).pop(
+          widget.currentOutfitId == null
+              ? _PlannerPlanChange.created
+              : _PlannerPlanChange.updated,
+        );
+      }
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
-        _isSaving = false;
-      });
+      setState(() => _isSaving = false);
+      widget.onActionError(error.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -325,15 +350,14 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
       _isSaving = true;
       _error = null;
     });
+    widget.onActionStart();
     try {
       await widget.service.deletePlan(widget.date);
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop(_PlannerPlanChange.removed);
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
-        _isSaving = false;
-      });
+      setState(() => _isSaving = false);
+      widget.onActionError(error.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -449,10 +473,10 @@ class _OutfitOptionCard extends StatelessWidget {
     final rawAccessories = pieces['accessories'];
     final accessories = rawAccessories is List
         ? rawAccessories
-            .whereType<num>()
-            .map((id) => itemsById[id.toInt()])
-            .whereType<ClothingItem>()
-            .toList()
+              .whereType<num>()
+              .map((id) => itemsById[id.toInt()])
+              .whereType<ClothingItem>()
+              .toList()
         : <ClothingItem>[];
     final tags = outfit['tags'];
     final status = outfit['status']?.toString();
@@ -469,7 +493,9 @@ class _OutfitOptionCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? AppColors.azureSanMarino : AppColors.orangePearlBrush,
+              color: selected
+                  ? AppColors.azureSanMarino
+                  : AppColors.orangePearlBrush,
               width: selected ? 2 : 1,
             ),
           ),
@@ -491,8 +517,11 @@ class _OutfitOptionCard extends StatelessWidget {
                     ),
                   ),
                   if (selected) ...[
-                    const Icon(Icons.check_circle_rounded,
-                        color: AppColors.azureSanMarino, size: 20),
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.azureSanMarino,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                   ],
                   _StatusPill(isWashing: isWashing),
@@ -529,10 +558,7 @@ class _OutfitOptionCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 const Text(
                   'Outfit ini belum bisa dijadwalkan karena item sedang dicuci.',
-                  style: TextStyle(
-                    color: AppColors.redCherry,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: AppColors.redCherry, fontSize: 11),
                 ),
               ],
             ],
@@ -548,32 +574,31 @@ class _NoOutfits extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.checkroom_outlined,
-                  color: AppColors.azure57, size: 44),
-              SizedBox(height: 12),
-              Text(
-                'Belum ada Mix & Match tersimpan.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.azureMartinique,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: 5),
-              Text(
-                'Buat outfit terlebih dahulu dari menu Mix & Match.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.azureDolphin, fontSize: 12),
-              ),
-            ],
+    child: Padding(
+      padding: EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.checkroom_outlined, color: AppColors.azure57, size: 44),
+          SizedBox(height: 12),
+          Text(
+            'Belum ada Mix & Match tersimpan.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.azureMartinique,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-      );
+          SizedBox(height: 5),
+          Text(
+            'Buat outfit terlebih dahulu dari menu Mix & Match.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.azureDolphin, fontSize: 12),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _PickerError extends StatelessWidget {
@@ -584,32 +609,31 @@ class _PickerError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.pillWashingBg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                message,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.azureMartinique,
-                  fontSize: 12,
-                ),
-              ),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: AppColors.pillWashingBg,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            message,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.azureMartinique,
+              fontSize: 12,
             ),
-            IconButton(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              color: AppColors.azureSanMarino,
-              tooltip: 'Coba lagi',
-            ),
-          ],
+          ),
         ),
-      );
+        IconButton(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded),
+          color: AppColors.azureSanMarino,
+          tooltip: 'Coba lagi',
+        ),
+      ],
+    ),
+  );
 }
-
