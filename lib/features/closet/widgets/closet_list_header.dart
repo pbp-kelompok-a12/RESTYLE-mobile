@@ -29,12 +29,12 @@ class ClosetListHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildTitleAndCount(),
-          const SizedBox(height: 18),
+          const SizedBox(height: 22),
           Row(
             children: [
               Expanded(
@@ -61,49 +61,72 @@ class ClosetListHeader extends StatelessWidget {
   }
 
   Widget _buildTitleAndCount() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        RichText(
-          text: const TextSpan(
-            style: TextStyle(
-              color: AppColors.azureSanMarino,
-              fontSize: 25,
-              fontWeight: FontWeight.w700,
-            ),
-            children: [
-              TextSpan(text: 'Welcome to your\n'),
-              TextSpan(
-                text: 'closet!',
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fontSize = constraints.maxWidth >= 700 ? 42.0 : 32.0;
+        return Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 12,
+          children: [
+            RichText(
+              text: TextSpan(
                 style: TextStyle(
                   color: AppColors.azureSanMarino,
-                  backgroundColor: AppColors.yellowPeachYellow,
+                  fontSize: fontSize,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.yellowPeachYellow,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-            child: Text(
-              filters.hasActiveFilters
-                  ? '$shownCount of $itemCount items'
-                  : '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
-              style: const TextStyle(
-                color: AppColors.azureSanMarino,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+                children: [
+                  const TextSpan(text: 'Welcome to your '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: AppColors.azureSanMarino,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        child: Text(
+                          'closet!',
+                          style: TextStyle(
+                            color: AppColors.yellowPeachYellow,
+                            fontSize: fontSize,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ),
-      ],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.yellowPeachYellow,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                child: Text(
+                  filters.hasActiveFilters
+                      ? '$shownCount of $itemCount items'
+                      : '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
+                  style: const TextStyle(
+                    color: AppColors.azureSanMarino,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

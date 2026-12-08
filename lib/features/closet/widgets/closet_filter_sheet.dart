@@ -183,6 +183,7 @@ class _ClosetFilterSheetState extends State<ClosetFilterSheet> {
                   backgroundColor: AppColors.azureSanMarino,
                   foregroundColor: AppColors.whiteSolid,
                   padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: const StadiumBorder(),
                 ),
                 child: const Text('Show results'),
               ),

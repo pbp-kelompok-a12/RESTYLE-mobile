@@ -41,8 +41,14 @@ class ClosetMessageState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return Container(
+      margin: const EdgeInsets.all(20),
       padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: AppColors.whiteSolid,
+        border: Border.all(color: AppColors.orangePearlBrush),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

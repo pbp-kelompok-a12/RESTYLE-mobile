@@ -92,15 +92,15 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
     try {
       await _closetService.deleteItem(_item.id);
       if (!mounted) return;
-      toast.update('"${_item.name}" removed from your closet.', type: AppToastType.success);
+      toast.update(
+        '"${_item.name}" removed from your closet.',
+        type: AppToastType.success,
+      );
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
       final message = error.toString().replaceFirst('Exception: ', '');
-      toast.update(
-        'Could not delete item: $message',
-        type: AppToastType.error,
-      );
+      toast.update('Could not delete item: $message', type: AppToastType.error);
     } finally {
       if (mounted) setState(() => _isDeleting = false);
     }
@@ -143,13 +143,14 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: OutlinedButton.icon(
+          child: FilledButton.icon(
             onPressed: _isDeleting ? null : _confirmDelete,
             icon: const Icon(Icons.delete_outline_rounded),
             label: const Text('Delete item'),
-            style: OutlinedButton.styleFrom(
+            style: FilledButton.styleFrom(
               foregroundColor: AppColors.redCherry,
-              side: const BorderSide(color: AppColors.redCherry),
+              backgroundColor: AppColors.redCherry,
+              shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(vertical: 13),
             ),
           ),

@@ -243,15 +243,6 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.item == null ? 'Photo *' : 'Photo',
-          style: const TextStyle(
-            color: AppColors.azureMartinique,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 8),
         if (!hasPhoto)
           InkWell(
             onTap: _isPickingImage ? null : _pickImage,
@@ -260,9 +251,9 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
               decoration: BoxDecoration(
-                color: AppColors.whiteSolid,
+                color: AppColors.orangeLinen,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.orangePearlBrush),
+                border: Border.all(color: AppColors.azurePoloBlue, width: 2),
               ),
               child: Column(
                 children: [
@@ -490,12 +481,12 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
       fillColor: AppColors.whiteSolid,
       counterText: '',
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.orangePearlBrush),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.azurePoloBlue),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.orangePearlBrush),
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.azurePoloBlue),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -506,6 +497,31 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
       ),
     );
   }
+
+  Widget _sectionCard(String title, Widget child) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: AppColors.whiteSolid,
+      border: Border.all(color: AppColors.azurePoloBlue),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.azureMartinique,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 14),
+        child,
+      ],
+    ),
+  );
 
   Widget _dropdown(
     String label,
@@ -564,7 +580,7 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
               label: Text(option),
               selected: isSelected,
               onSelected: (_) => onToggle(option),
-              selectedColor: AppColors.orangeDairyCream,
+              selectedColor: AppColors.yellowPeachYellow,
               checkmarkColor: AppColors.azureMartinique,
               side: const BorderSide(color: AppColors.orangePearlBrush),
               labelStyle: TextStyle(
@@ -593,9 +609,10 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
             final contentWidth = constraints.maxWidth >= 760
                 ? 720.0
                 : constraints.maxWidth;
-            final fieldWidth = constraints.maxWidth >= 620
-                ? (contentWidth - 16) / 2
-                : contentWidth;
+            final fieldAreaWidth = contentWidth - 40;
+            final fieldWidth = constraints.maxWidth >= 660
+                ? (fieldAreaWidth - 16) / 2
+                : fieldAreaWidth;
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -607,14 +624,41 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          widget.item == null
-                              ? 'Add a piece to your wardrobe'
-                              : 'Edit your clothing item',
-                          style: TextStyle(
-                            color: AppColors.azureMartinique,
-                            fontSize: 23,
-                            fontWeight: FontWeight.w700,
+                        RichText(
+                          text: TextSpan(
+                            style: const TextStyle(
+                              color: AppColors.azureSanMarino,
+                              fontSize: 32,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            children: [
+                              TextSpan(
+                                text: widget.item == null
+                                    ? 'Add new '
+                                    : 'Edit ',
+                              ),
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: DecoratedBox(
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.azureSanMarino,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                    ),
+                                    child: Text(
+                                      'item!',
+                                      style: const TextStyle(
+                                        color: AppColors.yellowPeachYellow,
+                                        fontSize: 32,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -625,197 +669,210 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                           style: TextStyle(color: AppColors.azureDolphin),
                         ),
                         const SizedBox(height: 24),
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 16,
-                          children: [
-                            SizedBox(
-                              width: fieldWidth,
-                              child: _textField(
-                                'Clothing Name *',
-                                _nameController,
-                                hint: 'e.g. Everyday denim jacket',
-                                validator: (value) =>
-                                    value == null || value.trim().isEmpty
-                                    ? 'Clothing name is required'
-                                    : null,
+                        _sectionCard(
+                          'Details',
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 16,
+                            children: [
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _textField(
+                                  'Clothing Name *',
+                                  _nameController,
+                                  hint: 'e.g. Everyday denim jacket',
+                                  validator: (value) =>
+                                      value == null || value.trim().isEmpty
+                                      ? 'Clothing name is required'
+                                      : null,
+                                ),
                               ),
-                            ),
-                            SizedBox(
-                              width: fieldWidth,
-                              child: _dropdown(
-                                'Category *',
-                                _category,
-                                _categories,
-                                (value) => setState(() => _category = value),
-                                validator: (value) => value == null
-                                    ? 'Please select a category'
-                                    : null,
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _dropdown(
+                                  'Category *',
+                                  _category,
+                                  _categories,
+                                  (value) => setState(() => _category = value),
+                                  validator: (value) => value == null
+                                      ? 'Please select a category'
+                                      : null,
+                                ),
                               ),
-                            ),
-                            SizedBox(
-                              width: fieldWidth,
-                              child: _dropdown(
-                                'Color *',
-                                _color,
-                                _colors,
-                                (value) => setState(() => _color = value),
-                                validator: (value) => value == null
-                                    ? 'Please select a color'
-                                    : null,
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _dropdown(
+                                  'Color *',
+                                  _color,
+                                  _colors,
+                                  (value) => setState(() => _color = value),
+                                  validator: (value) => value == null
+                                      ? 'Please select a color'
+                                      : null,
+                                ),
                               ),
-                            ),
-                            SizedBox(
-                              width: fieldWidth,
-                              child: _textField(
-                                'Material',
-                                _materialController,
-                                hint: 'e.g. cotton',
-                                maxLength: 50,
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _textField(
+                                  'Material',
+                                  _materialController,
+                                  hint: 'e.g. cotton',
+                                  maxLength: 50,
+                                  validator: (value) {
+                                    if (value == null || value.trim().isEmpty) {
+                                      return null;
+                                    }
+                                    return _materials.contains(
+                                          value.trim().toLowerCase(),
+                                        )
+                                        ? null
+                                        : 'Choose a material supported by the catalog';
+                                  },
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _textField(
+                                  'Store',
+                                  _storeController,
+                                  hint: 'Optional',
+                                  maxLength: 80,
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _textField(
+                                  'Purchase Link',
+                                  _purchaseLinkController,
+                                  hint: 'https://',
+                                  maxLength: 500,
+                                  keyboardType: TextInputType.url,
+                                  validator: (value) {
+                                    if (value == null || value.trim().isEmpty) {
+                                      return null;
+                                    }
+                                    final uri = Uri.tryParse(value.trim());
+                                    return uri != null &&
+                                            (uri.scheme == 'http' ||
+                                                uri.scheme == 'https') &&
+                                            uri.host.isNotEmpty
+                                        ? null
+                                        : 'Enter a valid web link';
+                                  },
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _textField(
+                                  'Price',
+                                  _priceController,
+                                  hint: 'Optional, whole number',
+                                  maxLength: 10,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return null;
+                                    }
+                                    final price = int.tryParse(value);
+                                    if (price == null) {
+                                      return 'Enter a whole number';
+                                    }
+                                    if (price < 0) {
+                                      return 'Price cannot be negative';
+                                    }
+                                    if (price > 2147483647) {
+                                      return 'Price exceeds the supported limit';
+                                    }
                                     return null;
-                                  }
-                                  return _materials.contains(
-                                        value.trim().toLowerCase(),
-                                      )
-                                      ? null
-                                      : 'Choose a material supported by the catalog';
-                                },
+                                  },
+                                ),
                               ),
-                            ),
-                            SizedBox(
-                              width: fieldWidth,
-                              child: _textField(
-                                'Store',
-                                _storeController,
-                                hint: 'Optional',
-                                maxLength: 80,
-                              ),
-                            ),
-                            SizedBox(
-                              width: fieldWidth,
-                              child: _textField(
-                                'Purchase Link',
-                                _purchaseLinkController,
-                                hint: 'https://',
-                                maxLength: 500,
-                                keyboardType: TextInputType.url,
-                                validator: (value) {
-                                  if (value == null || value.trim().isEmpty) {
-                                    return null;
-                                  }
-                                  final uri = Uri.tryParse(value.trim());
-                                  return uri != null &&
-                                          (uri.scheme == 'http' ||
-                                              uri.scheme == 'https') &&
-                                          uri.host.isNotEmpty
-                                      ? null
-                                      : 'Enter a valid web link';
-                                },
-                              ),
-                            ),
-                            SizedBox(
-                              width: fieldWidth,
-                              child: _textField(
-                                'Price',
-                                _priceController,
-                                hint: 'Optional, whole number',
-                                maxLength: 10,
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                ],
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return null;
-                                  }
-                                  final price = int.tryParse(value);
-                                  if (price == null) {
-                                    return 'Enter a whole number';
-                                  }
-                                  if (price < 0) {
-                                    return 'Price cannot be negative';
-                                  }
-                                  if (price > 2147483647) {
-                                    return 'Price exceeds the supported limit';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                            SizedBox(
-                              width: fieldWidth,
-                              child: InkWell(
-                                onTap: _pickDate,
-                                borderRadius: BorderRadius.circular(14),
-                                child: InputDecorator(
-                                  decoration: _decoration(
-                                    'Date Purchased',
-                                    suffixIcon: const Icon(
-                                      Icons.calendar_today_rounded,
+                              SizedBox(
+                                width: fieldWidth,
+                                child: InkWell(
+                                  onTap: _pickDate,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: InputDecorator(
+                                    decoration: _decoration(
+                                      'Date Purchased',
+                                      suffixIcon: const Icon(
+                                        Icons.calendar_today_rounded,
+                                      ),
                                     ),
-                                  ),
-                                  child: Text(
-                                    _datePurchased == null
-                                        ? 'Optional'
-                                        : '${_datePurchased!.year.toString().padLeft(4, '0')}-${_datePurchased!.month.toString().padLeft(2, '0')}-${_datePurchased!.day.toString().padLeft(2, '0')}',
-                                    style: TextStyle(
-                                      color: _datePurchased == null
-                                          ? AppColors.azureDolphin
-                                          : AppColors.azureMartinique,
+                                    child: Text(
+                                      _datePurchased == null
+                                          ? 'Optional'
+                                          : '${_datePurchased!.year.toString().padLeft(4, '0')}-${_datePurchased!.month.toString().padLeft(2, '0')}-${_datePurchased!.day.toString().padLeft(2, '0')}',
+                                      style: TextStyle(
+                                        color: _datePurchased == null
+                                            ? AppColors.azureDolphin
+                                            : AppColors.azureMartinique,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 20),
-                        _multiSelect(
-                          'Styles',
-                          'Choose any that apply.',
-                          _styles,
-                          _selectedStyles,
-                          (value) => setState(() {
-                            _selectedStyles.contains(value)
-                                ? _selectedStyles.remove(value)
-                                : _selectedStyles.add(value);
-                          }),
-                        ),
-                        const SizedBox(height: 18),
-                        _multiSelect(
-                          'Seasons',
-                          'Choose any that apply.',
-                          _seasons,
-                          _selectedSeasons,
-                          (value) => setState(() {
-                            if (value == 'All year round') {
-                              _selectedSeasons
-                                ..clear()
-                                ..add(value);
-                            } else {
-                              _selectedSeasons.remove('All year round');
-                              _selectedSeasons.contains(value)
-                                  ? _selectedSeasons.remove(value)
-                                  : _selectedSeasons.add(value);
-                            }
-                          }),
-                        ),
-                        const SizedBox(height: 18),
-                        _multiSelect(
-                          'Weather',
-                          'Choose any that apply.',
-                          _weather,
-                          _selectedWeather,
-                          (value) => setState(() {
-                            _selectedWeather.contains(value)
-                                ? _selectedWeather.remove(value)
-                                : _selectedWeather.add(value);
-                          }),
+                        _sectionCard(
+                          'Style & weather',
+                          Column(
+                            children: [
+                              _multiSelect(
+                                'Styles',
+                                'Choose any that apply.',
+                                _styles,
+                                _selectedStyles,
+                                (value) => setState(() {
+                                  _selectedStyles.contains(value)
+                                      ? _selectedStyles.remove(value)
+                                      : _selectedStyles.add(value);
+                                }),
+                              ),
+                              const SizedBox(height: 18),
+                              _multiSelect(
+                                'Seasons',
+                                'Choose any that apply.',
+                                _seasons,
+                                _selectedSeasons,
+                                (value) => setState(() {
+                                  if (value == 'All year round') {
+                                    _selectedSeasons
+                                      ..clear()
+                                      ..add(value);
+                                  } else {
+                                    _selectedSeasons.remove('All year round');
+                                    _selectedSeasons.contains(value)
+                                        ? _selectedSeasons.remove(value)
+                                        : _selectedSeasons.add(value);
+                                  }
+                                }),
+                              ),
+                              const SizedBox(height: 18),
+                              _multiSelect(
+                                'Weather',
+                                'Choose any that apply.',
+                                _weather,
+                                _selectedWeather,
+                                (value) => setState(() {
+                                  _selectedWeather.contains(value)
+                                      ? _selectedWeather.remove(value)
+                                      : _selectedWeather.add(value);
+                                }),
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 22),
-                        _buildPhotoSection(),
+                        _sectionCard(
+                          widget.item == null ? 'Photo *' : 'Photo',
+                          _buildPhotoSection(),
+                        ),
                         const SizedBox(height: 28),
                         const SizedBox(height: 12),
                         Wrap(
@@ -823,14 +880,15 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                           spacing: 12,
                           runSpacing: 10,
                           children: [
-                            OutlinedButton(
+                            FilledButton(
                               onPressed: _isSubmitting
                                   ? null
                                   : () => Navigator.of(context).maybePop(),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.azureSanMarino,
+                              style: FilledButton.styleFrom(
+                                foregroundColor: AppColors.whiteSolid,
+                                backgroundColor: AppColors.redCherry,
                                 side: const BorderSide(
-                                  color: AppColors.azureSanMarino,
+                                  color: AppColors.redCherry,
                                 ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 22,
@@ -859,7 +917,11 @@ class _ClothingFormScreenState extends State<ClothingFormScreen> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : const Text('Save'),
+                                  : Text(
+                                      widget.item == null
+                                          ? 'Save item'
+                                          : 'Save changes',
+                                    ),
                             ),
                           ],
                         ),

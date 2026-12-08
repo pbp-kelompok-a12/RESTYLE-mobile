@@ -33,27 +33,38 @@ class ClosetCategoryChips extends StatelessWidget {
         itemBuilder: (context, index) {
           final (value, label) = categories[index];
           final selected = value == selectedCategory;
-          return ChoiceChip(
-            label: Text(label),
-            selected: selected,
-            onSelected: (_) => onSelected(value),
-            showCheckmark: false,
-            labelStyle: TextStyle(
-              color: selected
-                  ? AppColors.azureSanMarino
-                  : AppColors.azureDolphin,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              fontSize: 13,
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => onSelected(value),
+              borderRadius: BorderRadius.circular(999),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.yellowPeachYellow
+                      : AppColors.whiteSolid,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: selected
+                        ? AppColors.azureSanMarino
+                        : AppColors.orangePearlBrush,
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: selected
+                        ? AppColors.azureSanMarino
+                        : AppColors.azureMartinique,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
             ),
-            selectedColor: AppColors.yellowPeachYellow,
-            backgroundColor: AppColors.whiteSolid,
-            side: BorderSide(
-              color: selected
-                  ? AppColors.azureSanMarino
-                  : AppColors.orangePearlBrush,
-            ),
-            shape: const StadiumBorder(),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
           );
         },
       ),
