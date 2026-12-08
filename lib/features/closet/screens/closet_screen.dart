@@ -14,6 +14,7 @@ import '../widgets/closet_list_header.dart';
 import '../widgets/closet_list_states.dart';
 import 'add_clothing_screen.dart';
 import 'closet_item_detail_screen.dart';
+import 'edit_clothing_screen.dart';
 
 class ClosetScreen extends StatefulWidget {
   const ClosetScreen({this.isActive = true, super.key});
@@ -30,6 +31,8 @@ class _ClosetScreenState extends State<ClosetScreen> {
 
   List<ClothingItem> _items = [];
   ClosetFilters _filters = const ClosetFilters();
+  final Set<int> _changingStatusIds = {};
+  final Set<int> _deletingItemIds = {};
   bool _isLoading = true;
   bool _isFetchingItems = false;
   bool _refreshAfterCurrentLoad = false;
@@ -128,12 +131,131 @@ class _ClosetScreenState extends State<ClosetScreen> {
     await _loadItems(showLoading: false);
   }
 
+  Future<void> _editItem(ClothingItem item) async {
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => EditClothingScreen(item: item)),
+    );
+    if (!mounted || updated != true) return;
+    await _loadItems(showLoading: false);
+  }
+
   Future<void> _openAddItem() async {
     final added = await Navigator.of(
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => const AddClothingScreen()));
     if (!mounted || added != true) return;
     await _loadItems(showLoading: false);
+  }
+
+  Future<void> _changeManualStatus(ClothingItem item) async {
+    if (!_changingStatusIds.add(item.id)) return;
+
+    final nextStatus = item.status == 'ready' ? 'washing' : 'ready';
+    final toast = AppToast.show(
+      context,
+      'Updating clothing status...',
+      type: AppToastType.loading,
+    );
+    setState(() {});
+
+    try {
+      final updatedItem = await _closetService.updateManualStatus(
+        id: item.id,
+        status: nextStatus,
+      );
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+      setState(() {
+        _items = _items
+            .map(
+              (current) => current.id == updatedItem.id ? updatedItem : current,
+            )
+            .toList(growable: false);
+      });
+      toast.update(
+        nextStatus == 'washing'
+            ? 'Item changed to In The Wash.'
+            : 'Item changed to Ready.',
+        type: AppToastType.success,
+      );
+    } catch (error) {
+      if (!mounted) {
+        toast.dismiss();
+      } else {
+        toast.update(
+          error.toString().replaceFirst('Exception: ', ''),
+          type: AppToastType.error,
+        );
+      }
+    } finally {
+      _changingStatusIds.remove(item.id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _confirmDeleteItem(ClothingItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.orangeLinen,
+        title: const Text('Delete this item?'),
+        content: Text(
+          '"${item.name}" will be removed from your closet. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.redCherry,
+              foregroundColor: AppColors.whiteSolid,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !_deletingItemIds.add(item.id)) return;
+
+    final toast = AppToast.show(
+      context,
+      'Removing clothing item...',
+      type: AppToastType.loading,
+    );
+    setState(() {});
+    try {
+      await _closetService.deleteItem(item.id);
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+      setState(() {
+        _items = _items
+            .where((current) => current.id != item.id)
+            .toList(growable: false);
+      });
+      toast.update(
+        '"${item.name}" removed from your closet.',
+        type: AppToastType.success,
+      );
+    } catch (error) {
+      if (!mounted) {
+        toast.dismiss();
+      } else {
+        toast.update(
+          'Could not delete item: ${error.toString().replaceFirst('Exception: ', '')}',
+          type: AppToastType.error,
+        );
+      }
+    } finally {
+      _deletingItemIds.remove(item.id);
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _openFilterSheet() async {
@@ -285,6 +407,12 @@ class _ClosetScreenState extends State<ClosetScreen> {
                     item: item,
                     imageUrl: ClosetImageUrl.resolve(item),
                     onTap: () => _openItem(item),
+                    onEdit: () => _editItem(item),
+                    onDelete: () => _confirmDeleteItem(item),
+                    onChangeStatus: () => _changeManualStatus(item),
+                    isActionPending:
+                        _changingStatusIds.contains(item.id) ||
+                        _deletingItemIds.contains(item.id),
                   );
                 }, childCount: visibleItems.length),
               ),

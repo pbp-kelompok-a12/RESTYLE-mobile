@@ -16,6 +16,18 @@ class ClosetService {
     return response.map(ClothingItem.fromJson).toList();
   }
 
+  Future<ClothingItem> updateManualStatus({
+    required int id,
+    required String status,
+  }) async {
+    final response = await _apiClient.post(
+      '${ApiConstants.closet}$id/status/',
+      body: {'status': status},
+      authenticated: true,
+    );
+    return ClothingItem.fromJson(response);
+  }
+
   Future<ClothingItem> createItem({
     required String name,
     required String category,

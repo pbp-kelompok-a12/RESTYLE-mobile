@@ -9,12 +9,20 @@ class ClosetItemCard extends StatelessWidget {
     required this.item,
     required this.imageUrl,
     required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onChangeStatus,
+    this.isActionPending = false,
     super.key,
   });
 
   final ClothingItem item;
   final String? imageUrl;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final VoidCallback onChangeStatus;
+  final bool isActionPending;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +51,72 @@ class ClosetItemCard extends StatelessWidget {
                       top: 10,
                       left: 10,
                       child: _StatusBadge(status: item.status),
+                    ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Material(
+                        color: AppColors.white84,
+                        shape: const CircleBorder(),
+                        child: PopupMenuButton<String>(
+                          enabled: !isActionPending,
+                          tooltip: 'Item options',
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(
+                            Icons.more_horiz_rounded,
+                            size: 22,
+                            color: AppColors.azureSanMarino,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: const BorderSide(
+                              color: AppColors.azurePoloBlue,
+                            ),
+                          ),
+                          onSelected: (action) {
+                            switch (action) {
+                              case 'view':
+                                onTap();
+                                break;
+                              case 'edit':
+                                onEdit();
+                                break;
+                              case 'toggle_status':
+                                onChangeStatus();
+                                break;
+                              case 'delete':
+                                onDelete();
+                                break;
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'view',
+                              child: Text('View details'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit item'),
+                            ),
+                            if (_hasManualStatus)
+                              PopupMenuItem(
+                                value: 'toggle_status',
+                                child: Text(
+                                  item.status == 'ready'
+                                      ? 'Change to In The Wash'
+                                      : 'Change to Ready',
+                                ),
+                              ),
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text(
+                                'Delete',
+                                style: TextStyle(color: AppColors.redCherry),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -107,6 +181,9 @@ class ClosetItemCard extends StatelessWidget {
 
   String _capitalize(String value) =>
       value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
+
+  bool get _hasManualStatus =>
+      item.category == 'shoes' || item.category == 'accessories';
 
   Widget _tag(String label, {Widget? leading}) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
