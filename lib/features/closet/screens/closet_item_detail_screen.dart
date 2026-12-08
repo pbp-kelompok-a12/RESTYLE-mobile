@@ -56,26 +56,77 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
   Future<void> _confirmDelete() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      barrierColor: AppColors.azureMartinique.withValues(alpha: 0.52),
+      builder: (dialogContext) => Dialog(
         backgroundColor: AppColors.orangeLinen,
-        title: const Text('Delete this item?'),
-        content: Text(
-          '"${_item.name}" will be removed from your closet. This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.redCherry,
-              foregroundColor: AppColors.whiteSolid,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Delete this item?',
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    color: AppColors.azureMartinique,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '"${_item.name}" will be removed from your closet permanently. This action cannot be undone.',
+                  style: const TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    color: AppColors.azureDolphin,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.azureSanMarino,
+                        side: const BorderSide(color: AppColors.azurePoloBlue),
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      label: const Text('Delete'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.redCherry,
+                        foregroundColor: AppColors.whiteSolid,
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            child: const Text('Delete'),
           ),
-        ],
+        ),
       ),
     );
 
@@ -106,20 +157,77 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
     }
   }
 
+  Widget _buildDetailsHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+      child: Row(
+        children: [
+          Material(
+            color: AppColors.whiteSolid,
+            shape: const CircleBorder(
+              side: BorderSide(color: AppColors.orangePearlBrush),
+            ),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.azureSanMarino,
+                  size: 22,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: const Text(
+                  'Clothing details',
+                  style: TextStyle(
+                    color: AppColors.azureSanMarino,
+                    fontSize: 32,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: _isDeleting ? null : _openEdit,
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            label: const Text('Edit'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.azureSanMarino,
+              foregroundColor: AppColors.whiteSolid,
+              minimumSize: const Size(0, 40),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.orangeLinen,
-      appBar: AppBar(
-        title: const Text('Clothing details'),
-        backgroundColor: AppColors.orangeLinen,
-        actions: [
-          IconButton(
-            onPressed: _isDeleting ? null : _openEdit,
-            icon: const Icon(Icons.edit_outlined),
-            tooltip: 'Edit clothing',
-          ),
-        ],
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: _buildDetailsHeader(),
       ),
       body: SafeArea(
         top: false,
@@ -143,15 +251,30 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: FilledButton.icon(
-            onPressed: _isDeleting ? null : _confirmDelete,
-            icon: const Icon(Icons.delete_outline_rounded),
-            label: const Text('Delete item'),
-            style: FilledButton.styleFrom(
-              foregroundColor: AppColors.redCherry,
-              backgroundColor: AppColors.redCherry,
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(vertical: 13),
+          child: Align(
+            alignment: Alignment.center,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _isDeleting ? null : _confirmDelete,
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: const Text('Delete item'),
+                  style: FilledButton.styleFrom(
+                    foregroundColor: AppColors.whiteSolid,
+                    backgroundColor: AppColors.redCherry,
+                    minimumSize: const Size(0, 48),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
