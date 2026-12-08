@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../closet/models/clothing_item.dart';
 import '../../closet/utils/closet_image_url.dart';
@@ -71,7 +72,17 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     super.dispose();
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload({bool showToast = false}) async {
+    if (!mounted) return;
+
+    final toast = showToast
+        ? AppToast.show(
+            context,
+            'Refreshing outfits...',
+            type: AppToastType.loading,
+          )
+        : null;
+
     setState(() {
       _loading = true;
       _error = null;
@@ -81,15 +92,34 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
       final closet = await _service.getCloset();
       final saved = await _service.getOutfits();
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast?.dismiss();
+        return;
+      }
 
       setState(() {
         _closet = closet;
         _saved = saved;
       });
+
+      toast?.update(
+        'Outfits refreshed successfully!',
+        type: AppToastType.success,
+      );
     } catch (e) {
-      if (mounted) {
-        setState(() => _error = e.toString());
+      if (!mounted) {
+        toast?.dismiss();
+        return;
+      }
+
+      setState(() {
+        _error = e.toString();
+      });
+
+      if (toast != null) {
+        toast.update('Failed to refresh outfits: $e', type: AppToastType.error);
+      } else {
+        _notify('Failed to load outfits: $e', type: AppToastType.error);
       }
     } finally {
       if (mounted) {
@@ -98,11 +128,10 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     }
   }
 
-  void _notify(String message) {
+  void _notify(String message, {AppToastType type = AppToastType.success}) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message, type: type);
   }
 
   ClothingItem? _find(int? id) {
@@ -131,7 +160,7 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
 
   void _choose(ClothingItem item) {
     if (item.status != 'ready') {
-      _notify('This piece is in the wash.');
+      _notify('This piece is in the wash.', type: AppToastType.error);
       return;
     }
 
@@ -156,7 +185,10 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     final ready = _closet.where((item) => item.status == 'ready').toList();
 
     if (ready.isEmpty) {
-      _notify('No ready-to-wear items in your closet.');
+      _notify(
+        'No ready-to-wear items in your closet.',
+        type: AppToastType.error,
+      );
       return;
     }
 
@@ -194,28 +226,50 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     }
 
     if (!_hasPieces) {
-      _notify('Pick at least one piece first.');
+      _notify('Pick at least one piece first.', type: AppToastType.error);
       return;
     }
+
+    if (_busy) return;
+
+    final wasEditing = _editingId != null;
+
+    final toast = AppToast.show(
+      context,
+      wasEditing ? 'Updating outfit...' : 'Saving outfit...',
+      type: AppToastType.loading,
+    );
 
     setState(() => _busy = true);
 
     try {
-      final wasEditing = _editingId != null;
-
       final outfit = wasEditing
           ? await _service.update(_editingId!, _payload())
           : await _service.create(_payload());
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
       if (shareAfterSave) {
+        toast.update(
+          'Sharing outfit to community...',
+          type: AppToastType.loading,
+        );
+
         try {
           await _service.share(outfit.id);
         } catch (e) {
-          if (!mounted) return;
+          if (!mounted) {
+            toast.dismiss();
+            return;
+          }
 
-          _notify('Outfit saved, but sharing failed: $e');
+          toast.update(
+            'Outfit saved, but sharing failed: $e',
+            type: AppToastType.error,
+          );
 
           _reset();
           await _reload();
@@ -223,22 +277,29 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
         }
       }
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
-      _notify(
+      toast.update(
         shareAfterSave
             ? 'Outfit saved and shared to community!'
             : wasEditing
-            ? 'Outfit updated!'
+            ? 'Outfit updated successfully!'
             : 'Outfit saved successfully!',
+        type: AppToastType.success,
       );
 
       _reset();
       await _reload();
     } catch (e) {
-      if (mounted) {
-        _notify('Failed to save outfit: $e');
+      if (!mounted) {
+        toast.dismiss();
+        return;
       }
+
+      toast.update('Failed to save outfit: $e', type: AppToastType.error);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -287,59 +348,201 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
   Future<void> _delete(Outfit outfit) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this outfit?'),
-        content: Text('Remove "${outfit.name}" from Saved outfits?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+          child: Container(
+            width: 460,
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8F5EE),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: AppColors.azureStBlue, width: 2),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    const Spacer(),
+                    const Expanded(
+                      flex: 6,
+                      child: Text(
+                        'Delete this outfit?',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.azureSanMarino,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(dialogContext, false),
+                          borderRadius: BorderRadius.circular(20),
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.close,
+                              color: AppColors.azureSanMarino,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                RichText(
+                  textAlign: TextAlign.center,
+                  text: TextSpan(
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppColors.azureMartinique,
+                      height: 1.5,
+                    ),
+                    children: [
+                      const TextSpan(text: '"'),
+                      TextSpan(
+                        text: outfit.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const TextSpan(
+                        text: '" will be removed from your saved outfits. This can\'t be undone.',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 26),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 126,
+                      height: 44,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.azureSanMarino,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                        ),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    SizedBox(
+                      width: 126,
+                      height: 44,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFE53020),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                        ),
+                        child: const Text(
+                          'Delete',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
 
     if (confirmed != true || !mounted) return;
+    if (_busy) return;
+
+    final toast = AppToast.show(
+      context,
+      'Deleting outfit...',
+      type: AppToastType.loading,
+    );
 
     setState(() => _busy = true);
 
     try {
       await _service.delete(outfit.id);
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
       if (_editingId == outfit.id) {
         _reset();
       }
 
-      _notify('Outfit deleted.');
+      toast.update('Outfit deleted successfully!', type: AppToastType.success);
+
       await _reload();
     } catch (e) {
-      if (mounted) _notify('Failed to delete: $e');
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+
+      toast.update('Failed to delete outfit: $e', type: AppToastType.error);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
   Future<void> _share(Outfit outfit) async {
+    if (_busy) return;
+
+    final toast = AppToast.show(
+      context,
+      'Sharing outfit to community...',
+      type: AppToastType.loading,
+    );
+
     setState(() => _busy = true);
 
     try {
       await _service.share(outfit.id);
 
-      if (!mounted) return;
-
-      _notify('Outfit shared to community!');
-    } catch (e) {
-      if (mounted) {
-        _notify('Failed to share: $e');
+      if (!mounted) {
+        toast.dismiss();
+        return;
       }
+
+      toast.update('Outfit shared to community!', type: AppToastType.success);
+    } catch (e) {
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+
+      toast.update('Failed to share outfit: $e', type: AppToastType.error);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -453,12 +656,6 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Create, save, and share outfits '
-          'from your own closet!',
-          style: TextStyle(color: AppColors.azureDolphin, fontSize: 13),
         ),
       ],
     );
@@ -603,8 +800,8 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
 
     if (options.isEmpty) {
       _notify(
-        'No ready-to-wear ${_slots[slot]} '
-        'in your closet.',
+        'No ready-to-wear ${_slots[slot]} in your closet.',
+        type: AppToastType.error,
       );
       return;
     }
@@ -845,108 +1042,258 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     );
   }
 
+  Widget _detailPieceCard({
+    required String category,
+    required ClothingItem item,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9F6EF),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE7DECF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F1EC),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: _photo(item),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            category.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 11,
+              letterSpacing: 0.8,
+              color: Color(0xFF9E896D),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            item.name,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.azureMartinique,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _details(Outfit outfit) {
-    showModalBottomSheet<void>(
+    final pieces = <Map<String, dynamic>>[];
+
+    final topItem = _find(outfit.top);
+    if (topItem != null) {
+      pieces.add({'category': 'Top', 'item': topItem});
+    }
+
+    final bottomItem = _find(outfit.bottom);
+    if (bottomItem != null) {
+      pieces.add({'category': 'Bottom', 'item': bottomItem});
+    }
+
+    final shoesItem = _find(outfit.shoes);
+    if (shoesItem != null) {
+      pieces.add({'category': 'Shoes', 'item': shoesItem});
+    }
+
+    final outerwearItem = _find(outfit.outerwear);
+    if (outerwearItem != null) {
+      pieces.add({'category': 'Outerwear', 'item': outerwearItem});
+    }
+
+    final dressesItem = _find(outfit.dresses);
+    if (dressesItem != null) {
+      pieces.add({'category': 'Dresses', 'item': dressesItem});
+    }
+
+    for (final accessoryId in outfit.accessories) {
+      final accessoryItem = _find(accessoryId);
+      if (accessoryItem != null) {
+        pieces.add({'category': 'Accessories', 'item': accessoryItem});
+      }
+    }
+
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: AppColors.orangeLinen,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: SingleChildScrollView(
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        final screenWidth = MediaQuery.of(dialogContext).size.width;
+        final dialogWidth = screenWidth > 900 ? 760.0 : screenWidth * 0.92;
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
+          child: Container(
+            width: dialogWidth,
+            constraints: const BoxConstraints(maxHeight: 770),
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8F5EE),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: AppColors.azureStBlue, width: 2),
+            ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  outfit.name,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: AppColors.azureMartinique,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (outfit.tags.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final tag in outfit.tags) Chip(label: Text(tag)),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                ..._slots.entries.expand((entry) {
-                  final ids = entry.key == 'accessories'
-                      ? outfit.accessories
-                      : [outfit.itemFor(entry.key)].whereType<int>().toList();
-
-                  return ids.map((id) {
-                    final item = _find(id);
-
-                    return ListTile(
-                      leading: SizedBox(
-                        width: 54,
-                        child: item == null
-                            ? const Icon(Icons.checkroom)
-                            : _photo(item),
-                      ),
-                      title: Text(item?.name ?? 'Removed item #$id'),
-                      subtitle: Text(entry.value),
-                    );
-                  });
-                }),
-                if (outfit.notes.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Notes',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  Text(outfit.notes),
-                ],
-                const SizedBox(height: 20),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                Row(
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _edit(outfit);
-                      },
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
+                    const Spacer(),
+                    Expanded(
+                      flex: 6,
+                      child: Text(
+                        outfit.name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.azureSanMarino,
+                        ),
+                      ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _delete(outfit);
-                      },
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Delete'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () {
-                              Navigator.pop(context);
-                              _share(outfit);
-                            },
-                      icon: const Icon(Icons.share_outlined),
-                      label: const Text('Share to community'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.azureSanMarino,
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(dialogContext),
+                          borderRadius: BorderRadius.circular(20),
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.close,
+                              color: AppColors.azureSanMarino,
+                              size: 22,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: Scrollbar(
+                    thumbVisibility: true,
+                    child: GridView.builder(
+                      padding: const EdgeInsets.only(right: 8),
+                      itemCount: pieces.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 16,
+                            mainAxisSpacing: 16,
+                            childAspectRatio: 0.72,
+                          ),
+                      itemBuilder: (context, index) {
+                        final piece = pieces[index];
+                        return _detailPieceCard(
+                          category: piece['category'] as String,
+                          item: piece['item'] as ClothingItem,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            _edit(outfit);
+                          },
+                          icon: const Icon(Icons.edit, size: 18),
+                          label: const Text(
+                            'Edit Outfit',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF4B345D),
+                            foregroundColor: const Color(0xFFFFE58E),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            _delete(outfit);
+                          },
+                          icon: const Icon(Icons.delete, size: 18),
+                          label: const Text(
+                            'Delete Outfit',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFF3E08D),
+                            foregroundColor: const Color(0xFF4B345D),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: FilledButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            Navigator.pop(dialogContext);
+                            _share(outfit);
+                          },
+                    icon: const Icon(Icons.share_outlined, size: 18),
+                    label: const Text(
+                      'Share to Community',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.azureSanMarino,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -1053,7 +1400,7 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
         foregroundColor: AppColors.azureMartinique,
         actions: [
           IconButton(
-            onPressed: _loading ? null : _reload,
+            onPressed: _loading ? null : () => _reload(showToast: true),
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
           ),
@@ -1068,14 +1415,20 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(20),
-                    child: Text(_error!, textAlign: TextAlign.center),
+                    child: const Text(
+                      'Unable to display outfits.',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                  TextButton(onPressed: _reload, child: const Text('Retry')),
+                  TextButton(
+                    onPressed: () => _reload(showToast: true),
+                    child: const Text('Retry'),
+                  ),
                 ],
               ),
             )
           : RefreshIndicator(
-              onRefresh: _reload,
+              onRefresh: () => _reload(showToast: true),
               child: ListView(
                 controller: _scrollController,
                 padding: const EdgeInsets.all(16),
