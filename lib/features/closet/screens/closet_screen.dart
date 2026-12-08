@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/closet_filters.dart';
 import '../models/clothing_item.dart';
 import '../services/closet_service.dart';
@@ -42,7 +43,17 @@ class _ClosetScreenState extends State<ClosetScreen> {
     super.dispose();
   }
 
-  Future<void> _loadItems({bool showLoading = true}) async {
+  Future<void> _loadItems({
+    bool showLoading = true,
+    bool showToast = false,
+  }) async {
+    final toast = showToast
+        ? AppToast.show(
+            context,
+            'Loading closet...',
+            type: AppToastType.loading,
+          )
+        : null;
     if (showLoading) {
       setState(() {
         _isLoading = true;
@@ -57,10 +68,14 @@ class _ClosetScreenState extends State<ClosetScreen> {
         _items = items;
         _errorMessage = null;
       });
+      toast?.update('Closet refreshed.', type: AppToastType.success);
     } catch (error) {
       if (!mounted) return;
-      setState(
-        () => _errorMessage = error.toString().replaceFirst('Exception: ', ''),
+      final message = error.toString().replaceFirst('Exception: ', '');
+      setState(() => _errorMessage = message);
+      toast?.update(
+        'Could not load closet: $message',
+        type: AppToastType.error,
       );
     } finally {
       if (mounted && showLoading) setState(() => _isLoading = false);
@@ -68,16 +83,11 @@ class _ClosetScreenState extends State<ClosetScreen> {
   }
 
   Future<void> _openItem(ClothingItem item) async {
-    final deleted = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => ClosetItemDetailScreen(item: item)),
     );
     if (!mounted) return;
     await _loadItems(showLoading: false);
-    if (deleted == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"${item.name}" was removed from your closet.')),
-      );
-    }
   }
 
   Future<void> _openAddItem() async {
@@ -114,22 +124,20 @@ class _ClosetScreenState extends State<ClosetScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.orangeLinen,
-      appBar: AppBar(
-        title: const Text('Digital Closet'),
-        backgroundColor: AppColors.orangeLinen,
-        actions: [
-          IconButton(
-            onPressed: _openAddItem,
-            icon: const Icon(Icons.add_rounded),
-            tooltip: 'Add clothing',
-          ),
-          IconButton(
-            onPressed: () => _loadItems(showLoading: false),
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh closet',
-          ),
-        ],
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
+        onPressed: _openAddItem,
+        backgroundColor: AppColors.azureSanMarino,
+        foregroundColor: AppColors.whiteSolid,
+        elevation: 6,
+        shape: const StadiumBorder(),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text(
+          'Add item',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: SafeArea(
         top: false,
         child: _isLoading
@@ -143,14 +151,14 @@ class _ClosetScreenState extends State<ClosetScreen> {
 
   Widget _buildErrorState() {
     return ClosetRefreshContent(
-      onRefresh: () => _loadItems(showLoading: false),
+      onRefresh: () => _loadItems(showLoading: false, showToast: true),
       child: Center(
         child: ClosetMessageState(
           icon: Icons.cloud_off_outlined,
           title: 'Closet gagal dimuat',
           message: _errorMessage!,
           action: FilledButton.icon(
-            onPressed: () => _loadItems(),
+            onPressed: () => _loadItems(showToast: true),
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('Coba lagi'),
             style: FilledButton.styleFrom(
@@ -168,42 +176,28 @@ class _ClosetScreenState extends State<ClosetScreen> {
     final hasItems = _items.isNotEmpty;
 
     return RefreshIndicator(
-      onRefresh: () => _loadItems(showLoading: false),
+      onRefresh: () => _loadItems(showLoading: false, showToast: true),
       color: AppColors.azureSanMarino,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
-            child: hasItems
-                ? ClosetListHeader(
-                    itemCount: _items.length,
-                    shownCount: visibleItems.length,
-                    filters: _filters,
-                    searchController: _searchController,
-                    onSearchChanged: _setSearch,
-                    onCategorySelected: (category) => setState(() {
-                      _filters = _filters.copyWith(
-                        category: category,
-                        clearCategory: category == null,
-                      );
-                    }),
-                    onFilterPressed: _openFilterSheet,
-                  )
-                : const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 18, 20, 0),
-                    child: Text(
-                      'Welcome to your closet!',
-                      style: TextStyle(
-                        color: AppColors.azureSanMarino,
-                        fontSize: 25,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+            child: ClosetListHeader(
+              itemCount: _items.length,
+              shownCount: visibleItems.length,
+              filters: _filters,
+              searchController: _searchController,
+              onSearchChanged: _setSearch,
+              onCategorySelected: (category) => setState(() {
+                _filters = _filters.copyWith(
+                  category: category,
+                  clearCategory: category == null,
+                );
+              }),
+              onFilterPressed: _openFilterSheet,
+            ),
           ),
-          if (hasItems) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: 10)),
-          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 10)),
           if (!hasItems)
             const SliverFillRemaining(
               hasScrollBody: false,
@@ -236,7 +230,8 @@ class _ClosetScreenState extends State<ClosetScreen> {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+              // Keep the last row clear of the fixed floating add button.
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 112),
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: _gridColumns(

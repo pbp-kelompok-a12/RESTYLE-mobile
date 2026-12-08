@@ -19,60 +19,82 @@ class ClosetItemDetailContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: AspectRatio(
-            aspectRatio: 0.95,
-            child: ClosetPhoto(imageUrl: imageUrl, iconSize: 64),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.whiteSolid,
+            border: Border.all(color: AppColors.azurePoloBlue),
+            borderRadius: BorderRadius.circular(24),
           ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          item.name,
-          style: const TextStyle(
-            color: AppColors.azureMartinique,
-            fontSize: 25,
-            height: 1.2,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _Tag(label: _displayValue(item.category)),
-            _Tag(
-              label: _displayValue(item.color),
-              leading: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: _parseColor(item.colorHex),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.azureMartinique6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: ClosetPhoto(imageUrl: imageUrl, iconSize: 64),
+                    ),
+                  ),
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: _StatusBadge(status: item.status),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Text(
+                item.name,
+                style: const TextStyle(
+                  color: AppColors.azureMartinique,
+                  fontSize: 25,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _Tag(label: _displayValue(item.category)),
+                  _Tag(
+                    label: _displayValue(item.color),
+                    leading: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: _parseColor(item.colorHex),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.azureMartinique6),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              _InfoSection(
+                title: 'Details',
+                rows: [
+                  _InfoRow('Material', _displayValue(item.material)),
+                  _InfoRow('Store / brand', _displayValue(item.store)),
+                  _InfoRow('Date purchased', _formatDate(item.datePurchased)),
+                  _InfoRow('Price', _formatPrice(item.price)),
+                  _InfoRow('Purchase link', _displayValue(item.purchaseLink)),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _TagSection(title: 'Style', values: item.styles),
+              const SizedBox(height: 18),
+              _TagSection(title: 'Season', values: item.seasons),
+              const SizedBox(height: 18),
+              _TagSection(title: 'Weather', values: item.weather),
+            ],
+          ),
         ),
-        const SizedBox(height: 24),
-        _InfoSection(
-          title: 'Details',
-          rows: [
-            _InfoRow('Material', _displayValue(item.material)),
-            _InfoRow('Store / brand', _displayValue(item.store)),
-            _InfoRow('Date purchased', _formatDate(item.datePurchased)),
-            _InfoRow('Price', _formatPrice(item.price)),
-            _InfoRow('Purchase link', _displayValue(item.purchaseLink)),
-          ],
-        ),
-        const SizedBox(height: 20),
-        _TagSection(title: 'Style', values: item.styles),
-        const SizedBox(height: 18),
-        _TagSection(title: 'Season', values: item.seasons),
-        const SizedBox(height: 18),
-        _TagSection(title: 'Weather', values: item.weather),
       ],
     );
   }
@@ -121,7 +143,7 @@ class _InfoSection extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.whiteSolid,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.orangePearlBrush),
+        border: Border.all(color: AppColors.azurePoloBlue),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -180,6 +202,35 @@ class _InfoRow {
 
   final String label;
   final String value;
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = status == 'ready';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: ready ? AppColors.greenEcoLeaf : AppColors.azureStBlue,
+        borderRadius: BorderRadius.circular(999),
+        border: ready ? null : Border.all(color: AppColors.azureSanMarino),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        child: Text(
+          ready ? 'Ready' : 'In the wash',
+          style: TextStyle(
+            color: ready ? AppColors.whiteSolid : AppColors.azureSanMarino,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _TagSection extends StatelessWidget {
