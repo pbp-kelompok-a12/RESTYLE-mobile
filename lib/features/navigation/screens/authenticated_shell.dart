@@ -35,7 +35,7 @@ class _AuthenticatedShellState extends State<AuthenticatedShell> {
         children: [
           PlannerScreen(isActive: _currentIndex == 0),
           const MixMatchScreen(),
-          const ClosetScreen(),
+          ClosetScreen(isActive: _currentIndex == 2),
           WishlistScreen(isActive: _currentIndex == 3),
           const FeedScreen(),
           const ProfileScreen(),

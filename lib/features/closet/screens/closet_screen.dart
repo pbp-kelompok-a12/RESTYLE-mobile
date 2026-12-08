@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -14,7 +16,9 @@ import 'add_clothing_screen.dart';
 import 'closet_item_detail_screen.dart';
 
 class ClosetScreen extends StatefulWidget {
-  const ClosetScreen({super.key});
+  const ClosetScreen({this.isActive = true, super.key});
+
+  final bool isActive;
 
   @override
   State<ClosetScreen> createState() => _ClosetScreenState();
@@ -27,6 +31,8 @@ class _ClosetScreenState extends State<ClosetScreen> {
   List<ClothingItem> _items = [];
   ClosetFilters _filters = const ClosetFilters();
   bool _isLoading = true;
+  bool _isFetchingItems = false;
+  bool _refreshAfterCurrentLoad = false;
   String? _errorMessage;
 
   List<ClothingItem> get _visibleItems => _filters.apply(_items);
@@ -43,10 +49,29 @@ class _ClosetScreenState extends State<ClosetScreen> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant ClosetScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isActive && widget.isActive) {
+      if (_isFetchingItems) {
+        _refreshAfterCurrentLoad = true;
+      } else {
+        _refreshAfterCurrentLoad = false;
+        unawaited(_loadItems(showLoading: false));
+      }
+    }
+  }
+
   Future<void> _loadItems({
     bool showLoading = true,
     bool showToast = false,
   }) async {
+    if (_isFetchingItems) {
+      if (!showLoading) _refreshAfterCurrentLoad = true;
+      return;
+    }
+    _isFetchingItems = true;
+
     final toast = showToast
         ? AppToast.show(
             context,
@@ -63,22 +88,35 @@ class _ClosetScreenState extends State<ClosetScreen> {
 
     try {
       final items = await _closetService.getItems();
-      if (!mounted) return;
-      setState(() {
-        _items = items;
-        _errorMessage = null;
-      });
-      toast?.update('Closet refreshed.', type: AppToastType.success);
+      if (!mounted) {
+        toast?.dismiss();
+      } else {
+        setState(() {
+          _items = items;
+          _errorMessage = null;
+        });
+        toast?.update('Closet refreshed.', type: AppToastType.success);
+      }
     } catch (error) {
-      if (!mounted) return;
-      final message = error.toString().replaceFirst('Exception: ', '');
-      setState(() => _errorMessage = message);
-      toast?.update(
-        'Could not load closet: $message',
-        type: AppToastType.error,
-      );
+      if (!mounted) {
+        toast?.dismiss();
+      } else {
+        final message = error.toString().replaceFirst('Exception: ', '');
+        setState(() => _errorMessage = message);
+        toast?.update(
+          'Could not load closet: $message',
+          type: AppToastType.error,
+        );
+      }
     } finally {
-      if (mounted && showLoading) setState(() => _isLoading = false);
+      _isFetchingItems = false;
+      if (mounted) {
+        if (showLoading) setState(() => _isLoading = false);
+        if (_refreshAfterCurrentLoad && widget.isActive) {
+          _refreshAfterCurrentLoad = false;
+          unawaited(_loadItems(showLoading: false));
+        }
+      }
     }
   }
 
