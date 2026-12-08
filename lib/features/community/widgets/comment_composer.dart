@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
 
@@ -109,15 +110,19 @@ class _CommentComposerState extends State<CommentComposer> {
           !extension.endsWith('.jpeg') &&
           !extension.endsWith('.png') &&
           !extension.endsWith('.webp')) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Choose a JPG, PNG, or WEBP photo.')),
+        AppToast.show(
+          context,
+          'Choose a JPG, PNG, or WEBP photo.',
+          type: AppToastType.error,
         );
         return;
       }
 
       if (bytes.lengthInBytes > 5 * 1024 * 1024) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Photo must be 5 MB or smaller.')),
+        AppToast.show(
+          context,
+          'Photo must be 5 MB or smaller.',
+          type: AppToastType.error,
         );
         return;
       }
@@ -129,9 +134,11 @@ class _CommentComposerState extends State<CommentComposer> {
     } catch (_) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
+      AppToast.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Unable to select photo.')));
+        'Unable to select photo.',
+        type: AppToastType.error,
+      );
     }
   }
 
@@ -169,6 +176,11 @@ class _CommentComposerState extends State<CommentComposer> {
     if (!_canSubmit) return;
 
     setState(() => _isSubmitting = true);
+    final toast = AppToast.show(
+      context,
+      _isEditing ? 'Updating comment…' : 'Sending comment…',
+      type: AppToastType.loading,
+    );
 
     try {
       final content = _controller.text.trim();
@@ -196,13 +208,18 @@ class _CommentComposerState extends State<CommentComposer> {
       if (!mounted) return;
 
       Navigator.pop(context, true);
+      toast.update(
+        _isEditing ? 'Comment updated.' : 'Comment sent.',
+        type: AppToastType.success,
+      );
     } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+      toast.update(
+        error.toString().replaceFirst('Exception: ', ''),
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) {

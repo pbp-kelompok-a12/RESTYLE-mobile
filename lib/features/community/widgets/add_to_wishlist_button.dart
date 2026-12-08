@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../wishlist/models/wishlist_item.dart';
 import '../../wishlist/services/wishlist_service.dart';
 import '../models/post.dart';
@@ -163,15 +164,20 @@ class _AddToWishlistButtonState extends State<AddToWishlistButton> {
     if (item.name.trim().isEmpty ||
         item.category.trim().isEmpty ||
         item.color.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This item is missing required clothing information.'),
-        ),
+      AppToast.show(
+        context,
+        'This item is missing required clothing information.',
+        type: AppToastType.error,
       );
       return;
     }
 
     setState(() => _isSaving = true);
+    final toast = AppToast.show(
+      context,
+      'Adding item to Wishlist…',
+      type: AppToastType.loading,
+    );
 
     try {
       Uint8List? photoBytes;
@@ -230,21 +236,23 @@ class _AddToWishlistButtonState extends State<AddToWishlistButton> {
         photoFilename: photoFilename,
       );
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
       setState(() => _isAdded = true);
 
       await _showWishlistResult(result);
+      toast.update('Item added to Wishlist.', type: AppToastType.success);
     } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Failed to add item: '
-            '${error.toString().replaceFirst('Exception: ', '')}',
-          ),
-        ),
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+      toast.update(
+        'Failed to add item: ${error.toString().replaceFirst('Exception: ', '')}',
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) {
@@ -422,11 +430,19 @@ class _AddToWishlistButtonState extends State<AddToWishlistButton> {
     if (!_isOwnItem || _isSaving) return;
 
     setState(() => _isSaving = true);
+    final toast = AppToast.show(
+      context,
+      'Opening closet item…',
+      type: AppToastType.loading,
+    );
 
     try {
       final clothingItem = await _closetService.getItem(widget.item.id);
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
       await Navigator.of(context).push(
         MaterialPageRoute<bool>(
@@ -436,12 +452,16 @@ class _AddToWishlistButtonState extends State<AddToWishlistButton> {
 
       if (mounted) {
         await _checkItemStatus();
+        toast.dismiss();
       }
     } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open your closet item.')),
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+      toast.update(
+        'Unable to open your closet item.',
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) {

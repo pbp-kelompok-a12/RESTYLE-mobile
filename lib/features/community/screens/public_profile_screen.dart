@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
-import '../widgets/post_photo_carousel.dart';
+import '../widgets/community_post_card.dart';
+import 'create_post_sheet.dart';
 import 'follow_list_screen.dart';
+import 'post_detail_sheet.dart';
 
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({required this.username, super.key});
@@ -58,6 +61,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   }
 
   Future<void> _toggleFollow() async {
+    final toast = AppToast.show(
+      context,
+      'Updating follow…',
+      type: AppToastType.loading,
+    );
     setState(() => _followBusy = true);
     try {
       final result = await _service.toggleFollow(widget.username);
@@ -69,16 +77,174 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         _profileLoaded = false;
         _profileFuture = _service.getUserProfile(widget.username);
       });
+      toast.update(
+        result
+            ? 'Following @${widget.username}.'
+            : 'Unfollowed @${widget.username}.',
+        type: AppToastType.success,
+      );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
-          ),
-        );
+        _showError(error, toast: toast);
+      } else {
+        toast.dismiss();
       }
     } finally {
       if (mounted) setState(() => _followBusy = false);
+    }
+  }
+
+  Future<void> _refreshPosts() async {
+    if (!mounted) return;
+
+    setState(_load);
+
+    try {
+      await _postsFuture;
+    } catch (_) {}
+  }
+
+  Future<void> _editPost(CommunityPost post) async {
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: AppColors.whiteSolid,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) =>
+          CreatePostSheet(initialPost: post, onCreated: _refreshPosts),
+    );
+  }
+
+  Future<void> _openPost(CommunityPost post) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.orangeLinen,
+      showDragHandle: true,
+      builder: (_) => PostDetailSheet(postId: post.id),
+    );
+
+    if (!mounted) return;
+
+    await _refreshPosts();
+  }
+
+  Future<void> _deletePost(CommunityPost post) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.whiteSolid,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        icon: const Icon(
+          Icons.delete_outline_rounded,
+          color: AppColors.redCherry,
+          size: 36,
+        ),
+        title: const Text(
+          'Delete post?',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.azureMartinique,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: const Text(
+          'This post will be permanently deleted. '
+          'This action cannot be undone.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.azureDolphin),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.redCherry,
+              foregroundColor: AppColors.whiteSolid,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final toast = AppToast.show(
+      context,
+      'Deleting post…',
+      type: AppToastType.loading,
+    );
+    try {
+      await _service.deletePost(post.id);
+
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+
+      await _refreshPosts();
+      toast.update('Post deleted successfully.', type: AppToastType.success);
+    } catch (error) {
+      _showError(error, toast: toast);
+    }
+  }
+
+  Future<void> _toggleLike(CommunityPost post) async {
+    final toast = AppToast.show(
+      context,
+      'Updating like…',
+      type: AppToastType.loading,
+    );
+    try {
+      await _service.togglePostLike(post.id);
+      await _refreshPosts();
+      toast.update(
+        post.isLiked ? 'Post liked.' : 'Like removed.',
+        type: AppToastType.success,
+      );
+    } catch (error) {
+      _showError(error, toast: toast);
+    }
+  }
+
+  Future<void> _toggleSave(CommunityPost post) async {
+    final toast = AppToast.show(
+      context,
+      'Updating saved posts…',
+      type: AppToastType.loading,
+    );
+    try {
+      await _service.togglePostSave(post.id);
+      await _refreshPosts();
+      toast.update(
+        post.isSaved ? 'Post saved.' : 'Post removed from saved.',
+        type: AppToastType.success,
+      );
+    } catch (error) {
+      _showError(error, toast: toast);
+    }
+  }
+
+  void _showError(Object error, {AppToastHandle? toast}) {
+    if (!mounted) {
+      toast?.dismiss();
+      return;
+    }
+    final message = error.toString().replaceFirst('Exception: ', '');
+    if (toast != null) {
+      toast.update(message, type: AppToastType.error);
+    } else {
+      AppToast.show(context, message, type: AppToastType.error);
     }
   }
 
@@ -227,36 +393,45 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       style: TextStyle(color: AppColors.azureDolphin),
                     );
                   }
+
                   return Column(
-                    children: posts
-                        .map(
-                          (post) => Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: AppColors.whiteSolid,
-                              border: Border.all(
-                                color: AppColors.azurePoloBlue,
-                              ),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(post.content),
-                                if (post.images.isNotEmpty) ...[
-                                  const SizedBox(height: 10),
-                                  PostPhotoCarousel(
-                                    key: ValueKey(post.id),
-                                    images: post.images,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        )
-                        .toList(),
+                    children: posts.map((post) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: CommunityPostCard(
+                          key: ValueKey(post.id),
+                          post: post,
+
+                          // Comment
+                          onCommentsTap: _service.mobileApiAvailable
+                              ? () => _openPost(post)
+                              : null,
+
+                          // Like
+                          onLike: _service.mobileApiAvailable
+                              ? () => _toggleLike(post)
+                              : null,
+
+                          // Save
+                          onSave: _service.mobileApiAvailable
+                              ? () => _toggleSave(post)
+                              : null,
+
+                          // Author
+                          onAuthorTap: null,
+
+                          // Edit: hanya pemilik postingan
+                          onEdit: isSelf && _service.mobileApiAvailable
+                              ? () => _editPost(post)
+                              : null,
+
+                          // Delete: hanya pemilik postingan
+                          onDelete: isSelf && _service.mobileApiAvailable
+                              ? () => _deletePost(post)
+                              : null,
+                        ),
+                      );
+                    }).toList(),
                   );
                 },
               ),

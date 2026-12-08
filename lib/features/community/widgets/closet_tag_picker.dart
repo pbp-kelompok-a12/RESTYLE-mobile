@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
 
@@ -44,8 +45,10 @@ class ClosetTagPickerState extends State<ClosetTagPicker> {
     }
 
     if (_selected.length >= 5) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You can tag up to 5 closet items.')),
+      AppToast.show(
+        context,
+        'You can tag up to 5 closet items.',
+        type: AppToastType.error,
       );
       return;
     }

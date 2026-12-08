@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../auth/services/auth_service.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
@@ -104,6 +105,7 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
   Future<void> _deleteComment(CommunityComment comment) async {
     if (!_isOwnComment(comment) || _isDeletingComment) return;
     final isReply = comment.parentId != null;
+    AppToastHandle? toast;
     _isDeletingComment = true;
 
     try {
@@ -133,39 +135,58 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
       );
       if (!mounted || confirmed != true || !_isOwnComment(comment)) return;
 
+      toast = AppToast.show(
+        context,
+        isReply ? 'Deleting reply…' : 'Deleting comment…',
+        type: AppToastType.loading,
+      );
       await _service.deleteComment(comment.id);
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
       await _reload();
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isReply ? 'Reply deleted.' : 'Comment deleted.'),
-        ),
+      toast.update(
+        isReply ? 'Reply deleted.' : 'Comment deleted.',
+        type: AppToastType.success,
       );
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
-      );
+      if (!mounted) {
+        toast?.dismiss();
+        return;
+      }
+      final message = error.toString().replaceFirst('Exception: ', '');
+      if (toast != null) {
+        toast.update(message, type: AppToastType.error);
+      } else {
+        AppToast.show(context, message, type: AppToastType.error);
+      }
     } finally {
       _isDeletingComment = false;
     }
   }
 
   Future<void> _likeComment(CommunityComment comment) async {
+    final toast = AppToast.show(
+      context,
+      'Updating comment like…',
+      type: AppToastType.loading,
+    );
     try {
       await _service.toggleCommentLike(comment.id);
       await _reload();
+      toast.update(
+        comment.isLiked ? 'Comment liked.' : 'Like removed.',
+        type: AppToastType.success,
+      );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
-          ),
+        toast.update(
+          error.toString().replaceFirst('Exception: ', ''),
+          type: AppToastType.error,
         );
+      } else {
+        toast.dismiss();
       }
     }
   }
@@ -173,6 +194,11 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
   Future<void> _postAction(bool save) async {
     if (_postActionBusy) return;
     setState(() => _postActionBusy = true);
+    final toast = AppToast.show(
+      context,
+      save ? 'Updating saved posts…' : 'Updating like…',
+      type: AppToastType.loading,
+    );
     try {
       if (save) {
         await _service.togglePostSave(widget.postId);
@@ -180,13 +206,18 @@ class _PostDetailSheetState extends State<PostDetailSheet> {
         await _service.togglePostLike(widget.postId);
       }
       await _reload();
+      toast.update(
+        save ? 'Saved posts updated.' : 'Like updated.',
+        type: AppToastType.success,
+      );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
-          ),
+        toast.update(
+          error.toString().replaceFirst('Exception: ', ''),
+          type: AppToastType.error,
         );
+      } else {
+        toast.dismiss();
       }
     } finally {
       if (mounted) setState(() => _postActionBusy = false);

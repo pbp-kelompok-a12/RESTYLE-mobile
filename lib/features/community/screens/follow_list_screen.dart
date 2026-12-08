@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/community_user.dart';
 import '../services/community_service.dart';
 import 'public_profile_screen.dart';
@@ -70,19 +71,34 @@ class _FollowListScreenState extends State<FollowListScreen>
       _busyUsers.add(user.username);
     });
 
+    final toast = AppToast.show(
+      context,
+      'Updating follow…',
+      type: AppToastType.loading,
+    );
     try {
-      await _service.toggleFollow(user.username);
+      final following = await _service.toggleFollow(user.username);
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
       await _refresh();
+      toast.update(
+        following
+            ? 'Following @${user.username}.'
+            : 'Unfollowed @${user.username}.',
+        type: AppToastType.success,
+      );
     } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+      toast.update(
+        error.toString().replaceFirst('Exception: ', ''),
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) {

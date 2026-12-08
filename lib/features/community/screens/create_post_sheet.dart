@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../models/post.dart';
 import '../services/community_service.dart';
 import '../widgets/closet_tag_picker.dart';
@@ -111,8 +112,7 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message, type: AppToastType.error);
   }
 
   void _removeExistingPhoto(CommunityPostImage photo) {
@@ -174,6 +174,11 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
     if (!_canSubmit) return;
 
     setState(() => _isSubmitting = true);
+    final toast = AppToast.show(
+      context,
+      _isEditing ? 'Updating post…' : 'Publishing post…',
+      type: AppToastType.loading,
+    );
 
     try {
       if (_isEditing) {
@@ -199,13 +204,18 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
       Navigator.pop(context, true);
 
       onCreated();
+      toast.update(
+        _isEditing ? 'Post updated.' : 'Post published.',
+        type: AppToastType.success,
+      );
     } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+      toast.update(
+        error.toString().replaceFirst('Exception: ', ''),
+        type: AppToastType.error,
       );
     } finally {
       if (mounted) {

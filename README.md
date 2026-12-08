@@ -161,7 +161,6 @@ Flutter mengolah JSON dan memperbarui tampilan
 | Mix & Match | `/api/mixmatch/<id>/` | DELETE | Menghapus outfit | Tested |
 | Weekly Outfit Planner | Belum dicantumkan | — | Perlu konfirmasi |
 | Conscious Shopping & Autentikasi | Belum dicantumkan | — | Perlu konfirmasi |
-| Fashion Community | Belum dicantumkan | — | Perlu konfirmasi |
 | Weekly Outfit Planner | `/api/planner/week/?week=<YYYY-MM-DD>` | GET | Mengambil jadwal outfit untuk minggu yang mencakup tanggal tersebut | Available |
 | Weekly Outfit Planner | `/api/planner/outfits/?date=<YYYY-MM-DD>` | GET | Mengambil daftar outfit yang dapat dipilih untuk tanggal tertentu beserta status laundry | Available |
 | Weekly Outfit Planner | `/api/planner/plans/` | GET | Mengambil jadwal outfit, dapat difilter dengan parameter `start` dan `end` | Available |
@@ -174,7 +173,25 @@ Flutter mengolah JSON dan memperbarui tampilan
 | Weekly Outfit Planner | `/api/planner/weather/current/?latitude=<lat>&longitude=<lon>` | GET | Mengambil cuaca saat ini berdasarkan koordinat | Available |
 | Weekly Outfit Planner | `/api/planner/weather/forecast/?date=<YYYY-MM-DD>&latitude=<lat>&longitude=<lon>` | GET | Mengambil prakiraan cuaca pada tanggal dan koordinat tertentu | Available |
 | Weekly Outfit Planner | `/api/planner/locations/search/?name=<nama-lokasi>` | GET | Mencari lokasi berdasarkan nama | Available |
-| Fashion Community | `/community/api/v1/posts/` | GET | — | Berhasil diuji (HTTP 200 OK) |
+| Fashion Community | `/community/api/mobile/v1/posts/` | GET | Mengambil daftar post pada feed. Mendukung parameter `tab` untuk For You, Following, My Posts, dan Saved Posts serta parameter `q` untuk pencarian. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/posts/` | POST | Membuat post baru berupa teks, foto (multipart), dan tag item dari Digital Closet. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/posts/<post_id>/` | GET | Mengambil detail post beserta informasi foto, item yang di-tag, komentar, dan balasan. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/posts/<post_id>/` | PATCH | Memperbarui post milik sendiri, termasuk konten, tag item Closet, menambahkan foto, dan menghapus foto yang dipilih. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/posts/<post_id>/` | DELETE | Menghapus post milik sendiri. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/posts/<post_id>/like/` | POST | Melakukan like atau unlike pada post. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/posts/<post_id>/save/` | POST | Menyimpan atau membatalkan penyimpanan post (save/unsave). | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/posts/<post_id>/comments/` | GET | Mengambil daftar komentar dan balasan pada post. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/posts/<post_id>/comments/` | POST | Membuat komentar atau balasan pada post, termasuk tag item Closet. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/comments/<comment_id>/` | PATCH | Mengedit komentar atau balasan milik sendiri, termasuk konten, foto, dan tag item. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/comments/<comment_id>/` | DELETE | Menghapus komentar atau balasan milik sendiri. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/comments/<comment_id>/like/` | POST | Melakukan like atau unlike pada komentar. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/closet/` | GET | Mengambil daftar item Digital Closet milik pengguna untuk kebutuhan tagging pada post dan komentar. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/stats/` | GET | Mengambil statistik Community, termasuk informasi jumlah post dan interaksi pengguna sesuai respons API. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/users/<username>/` | GET | Mengambil informasi profil pengguna, avatar, jumlah post, followers, following, serta status follow. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/users/<username>/follow/` | POST | Melakukan follow atau unfollow terhadap pengguna lain. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/users/<username>/followers/` | GET | Mengambil daftar pengguna yang mengikuti akun tertentu. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community | `/community/api/mobile/v1/users/<username>/following/` | GET | Mengambil daftar akun yang diikuti oleh pengguna tertentu. | Tersedia di kode; perlu verifikasi pengujian |
+| Fashion Community (Legacy Fallback) | `/community/api/v1/posts/` | GET | Mengambil feed melalui endpoint lama apabila endpoint mobile untuk tab For You tidak tersedia. | Fallback; sebelumnya tercatat berhasil diuji (HTTP 200 OK) |
 
 **Format dokumentasi per endpoint yang disarankan:** method, path, tujuan, kebutuhan autentikasi, contoh respons JSON, dan hasil pengujian.
 
@@ -199,10 +216,20 @@ lib/
     ├── mixmatch/
     ├── planner/
     └── community/
-        ├── models/
-        ├── services/
-        ├── screens/
-        └── widgets/
+         ├── models/
+         │   ├── post.dart
+         │   └── community_user.dart
+         ├── screens/
+         │   ├── feed_screen.dart
+         │   ├── create_post_sheet.dart
+         │   ├── post_detail_sheet.dart
+         │   └── public_profile_screen.dart
+         ├── services/
+         │   └── community_service.dart
+         └── widgets/
+            ├── comment_composer.dart
+            ├── closet_tag_picker.dart
+            └── tagged_item_detail.dart
 
 assets/
 └── img/
