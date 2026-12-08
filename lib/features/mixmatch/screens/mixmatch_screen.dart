@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../closet/models/clothing_item.dart';
 import '../../closet/utils/closet_image_url.dart';
@@ -71,7 +72,17 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     super.dispose();
   }
 
-  Future<void> _reload() async {
+  Future<void> _reload({bool showToast = false}) async {
+    if (!mounted) return;
+
+    final toast = showToast
+        ? AppToast.show(
+            context,
+            'Refreshing outfits...',
+            type: AppToastType.loading,
+          )
+        : null;
+
     setState(() {
       _loading = true;
       _error = null;
@@ -81,15 +92,34 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
       final closet = await _service.getCloset();
       final saved = await _service.getOutfits();
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast?.dismiss();
+        return;
+      }
 
       setState(() {
         _closet = closet;
         _saved = saved;
       });
+
+      toast?.update(
+        'Outfits refreshed successfully!',
+        type: AppToastType.success,
+      );
     } catch (e) {
-      if (mounted) {
-        setState(() => _error = e.toString());
+      if (!mounted) {
+        toast?.dismiss();
+        return;
+      }
+
+      setState(() {
+        _error = e.toString();
+      });
+
+      if (toast != null) {
+        toast.update('Failed to refresh outfits: $e', type: AppToastType.error);
+      } else {
+        _notify('Failed to load outfits: $e', type: AppToastType.error);
       }
     } finally {
       if (mounted) {
@@ -98,11 +128,10 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     }
   }
 
-  void _notify(String message) {
+  void _notify(String message, {AppToastType type = AppToastType.success}) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    AppToast.show(context, message, type: type);
   }
 
   ClothingItem? _find(int? id) {
@@ -131,7 +160,7 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
 
   void _choose(ClothingItem item) {
     if (item.status != 'ready') {
-      _notify('This piece is in the wash.');
+      _notify('This piece is in the wash.', type: AppToastType.error);
       return;
     }
 
@@ -156,7 +185,10 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     final ready = _closet.where((item) => item.status == 'ready').toList();
 
     if (ready.isEmpty) {
-      _notify('No ready-to-wear items in your closet.');
+      _notify(
+        'No ready-to-wear items in your closet.',
+        type: AppToastType.error,
+      );
       return;
     }
 
@@ -194,28 +226,50 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     }
 
     if (!_hasPieces) {
-      _notify('Pick at least one piece first.');
+      _notify('Pick at least one piece first.', type: AppToastType.error);
       return;
     }
+
+    if (_busy) return;
+
+    final wasEditing = _editingId != null;
+
+    final toast = AppToast.show(
+      context,
+      wasEditing ? 'Updating outfit...' : 'Saving outfit...',
+      type: AppToastType.loading,
+    );
 
     setState(() => _busy = true);
 
     try {
-      final wasEditing = _editingId != null;
-
       final outfit = wasEditing
           ? await _service.update(_editingId!, _payload())
           : await _service.create(_payload());
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
       if (shareAfterSave) {
+        toast.update(
+          'Sharing outfit to community...',
+          type: AppToastType.loading,
+        );
+
         try {
           await _service.share(outfit.id);
         } catch (e) {
-          if (!mounted) return;
+          if (!mounted) {
+            toast.dismiss();
+            return;
+          }
 
-          _notify('Outfit saved, but sharing failed: $e');
+          toast.update(
+            'Outfit saved, but sharing failed: $e',
+            type: AppToastType.error,
+          );
 
           _reset();
           await _reload();
@@ -223,22 +277,29 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
         }
       }
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
-      _notify(
+      toast.update(
         shareAfterSave
             ? 'Outfit saved and shared to community!'
             : wasEditing
-            ? 'Outfit updated!'
+            ? 'Outfit updated successfully!'
             : 'Outfit saved successfully!',
+        type: AppToastType.success,
       );
 
       _reset();
       await _reload();
     } catch (e) {
-      if (mounted) {
-        _notify('Failed to save outfit: $e');
+      if (!mounted) {
+        toast.dismiss();
+        return;
       }
+
+      toast.update('Failed to save outfit: $e', type: AppToastType.error);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -412,24 +473,38 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
     );
 
     if (confirmed != true || !mounted) return;
+    if (_busy) return;
+
+    final toast = AppToast.show(
+      context,
+      'Deleting outfit...',
+      type: AppToastType.loading,
+    );
 
     setState(() => _busy = true);
 
     try {
       await _service.delete(outfit.id);
 
-      if (!mounted) return;
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
 
       if (_editingId == outfit.id) {
         _reset();
       }
 
-      _notify('Outfit deleted.');
+      toast.update('Outfit deleted successfully!', type: AppToastType.success);
+
       await _reload();
     } catch (e) {
-      if (mounted) {
-        _notify('Failed to delete: $e');
+      if (!mounted) {
+        toast.dismiss();
+        return;
       }
+
+      toast.update('Failed to delete outfit: $e', type: AppToastType.error);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -438,20 +513,36 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
   }
 
   Future<void> _share(Outfit outfit) async {
+    if (_busy) return;
+
+    final toast = AppToast.show(
+      context,
+      'Sharing outfit to community...',
+      type: AppToastType.loading,
+    );
+
     setState(() => _busy = true);
 
     try {
       await _service.share(outfit.id);
 
-      if (!mounted) return;
-
-      _notify('Outfit shared to community!');
-    } catch (e) {
-      if (mounted) {
-        _notify('Failed to share: $e');
+      if (!mounted) {
+        toast.dismiss();
+        return;
       }
+
+      toast.update('Outfit shared to community!', type: AppToastType.success);
+    } catch (e) {
+      if (!mounted) {
+        toast.dismiss();
+        return;
+      }
+
+      toast.update('Failed to share outfit: $e', type: AppToastType.error);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -565,12 +656,6 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Create, save, and share outfits '
-          'from your own closet!',
-          style: TextStyle(color: AppColors.azureDolphin, fontSize: 13),
         ),
       ],
     );
@@ -715,8 +800,8 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
 
     if (options.isEmpty) {
       _notify(
-        'No ready-to-wear ${_slots[slot]} '
-        'in your closet.',
+        'No ready-to-wear ${_slots[slot]} in your closet.',
+        type: AppToastType.error,
       );
       return;
     }
@@ -1315,7 +1400,7 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
         foregroundColor: AppColors.azureMartinique,
         actions: [
           IconButton(
-            onPressed: _loading ? null : _reload,
+            onPressed: _loading ? null : () => _reload(showToast: true),
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
           ),
@@ -1330,14 +1415,20 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(20),
-                    child: Text(_error!, textAlign: TextAlign.center),
+                    child: const Text(
+                      'Unable to display outfits.',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                  TextButton(onPressed: _reload, child: const Text('Retry')),
+                  TextButton(
+                    onPressed: () => _reload(showToast: true),
+                    child: const Text('Retry'),
+                  ),
                 ],
               ),
             )
           : RefreshIndicator(
-              onRefresh: _reload,
+              onRefresh: () => _reload(showToast: true),
               child: ListView(
                 controller: _scrollController,
                 padding: const EdgeInsets.all(16),
