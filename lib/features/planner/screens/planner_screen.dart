@@ -41,6 +41,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   bool _isLoadingWeather = false;
   String? _weatherError;
   bool _hasRequestedInitialGps = false;
+  bool _hasLoadedInitialData = false;
   bool _isLoadingWeek = true;
   String? _weekError;
   int _weekRequestId = 0;
@@ -76,9 +77,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     _weekStart = _monday(DateTime.now());
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
-    _loadWeek();
-    _loadLaundrySettings();
-    if (widget.isActive) _requestInitialGps();
+    if (widget.isActive) _activatePlanner();
   }
 
   @override
@@ -223,7 +222,16 @@ class _PlannerScreenState extends State<PlannerScreen> {
   @override
   void didUpdateWidget(covariant PlannerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isActive && widget.isActive) _requestInitialGps();
+    if (!oldWidget.isActive && widget.isActive) _activatePlanner();
+  }
+
+  void _activatePlanner() {
+    if (!_hasLoadedInitialData) {
+      _hasLoadedInitialData = true;
+      _loadWeek();
+      _loadLaundrySettings();
+    }
+    _requestInitialGps();
   }
 
   void _requestInitialGps() {
@@ -318,6 +326,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final change = await showModalBottomSheet<_PlannerPlanChange>(
       context: context,
       isScrollControlled: true,
+      isDismissible: true,
+      enableDrag: true,
       backgroundColor: AppColors.orangeLinen,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
