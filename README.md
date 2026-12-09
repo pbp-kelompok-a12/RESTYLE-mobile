@@ -159,7 +159,14 @@ Flutter mengolah JSON dan memperbarui tampilan
 | Mix & Match | `/api/mixmatch/<id>/` | PUT | Memperbarui outfit | Tested |
 | Mix & Match | `/api/mixmatch/<id>/` | PATCH | Memperbarui sebagian data outfit | Tested |
 | Mix & Match | `/api/mixmatch/<id>/` | DELETE | Menghapus outfit | Tested |
-| Conscious Shopping & Autentikasi | Belum dicantumkan | — | Perlu konfirmasi |
+| Authentication | `/api/auth/login/` | POST | Autentikasi pengguna dan memulai sesi | Tested |
+| Authentication | `/api/auth/register/` | POST | Mendaftarkan akun pengguna baru | Tested |
+| Authentication | `/api/auth/logout/` | POST | Mengakhiri sesi pengguna yang sedang login | Tested |
+| Authentication | `/api/auth/profile/` | GET / PATCH | Mengambil dan memperbarui profil serta preferensi gaya pengguna | Tested |
+| Conscious Shopping (Wishlist) | `/api/wishlist/` | GET | Mengambil daftar item wishlist beserta hasil pencocokan dengan Digital Closet | Tested |
+| Conscious Shopping (Wishlist) | `/api/wishlist/` | POST | Menambahkan item baru ke wishlist (manual maupun dari item post Community) | Tested |
+| Conscious Shopping (Wishlist) | `/api/wishlist/<id>/` | GET / PATCH | Mengambil detail atau memperbarui item wishlist | Tested |
+| Conscious Shopping (Wishlist) | `/api/wishlist/<id>/` | DELETE | Menghapus item dari wishlist | Tested |
 | Weekly Outfit Planner | `/api/planner/week/?week=<YYYY-MM-DD>` | GET | Mengambil jadwal outfit untuk minggu yang mencakup tanggal tersebut | Available |
 | Weekly Outfit Planner | `/api/planner/outfits/?date=<YYYY-MM-DD>` | GET | Mengambil daftar outfit yang dapat dipilih untuk tanggal tertentu beserta status laundry | Available |
 | Weekly Outfit Planner | `/api/planner/plans/` | GET | Mengambil jadwal outfit, dapat difilter dengan parameter `start` dan `end` | Available |
@@ -211,9 +218,11 @@ lib/
 └── features/
     ├── auth/
     ├── landing/
+    ├── navigation/
     ├── closet/
     ├── mixmatch/
     ├── planner/
+    ├── wishlist/
     └── community/
          ├── models/
          │   ├── post.dart
@@ -299,7 +308,7 @@ Desain mobile wajib dibuat. Tim berupaya menjaga konsistensi tema, warna, dan id
 ## 12. Tautan APK, Video Promosi, dan Design Figma
 
 - **APK Release:** [Ditambahkan pada tahap akhir]
-- **Bitrise:** [Ditambahkan pada tahap akhir]
+- **Bitrise:** https://app.bitrise.io/app/a304279f-693b-4f1b-a965-7d4c2e3830a5/installable-artifacts/784422d545908583/public-install-page/51ccc7aab1cb6e53a34b75c347fe9a96 
 - **Video promosi (opsional):** ristek.link/VideoRESTYLE
 - **Design Figma:** ristek.link/DesignMobileRESTYLE
 
