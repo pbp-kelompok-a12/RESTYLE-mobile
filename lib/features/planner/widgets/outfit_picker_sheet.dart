@@ -162,7 +162,7 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
     return recommended.take(3).toList();
   }
 
-  Widget _buildOutfitContent() {
+  Widget _buildOutfitContent(ScrollController scrollController) {
     if (_isLoading) {
       return const Center(
         child: CircularProgressIndicator(color: AppColors.azureSanMarino),
@@ -216,7 +216,13 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
           )
         else if (recommendations.isNotEmpty)
           SizedBox(
-            height: 204,
+            // Washing cards include an extra explanatory line and need more
+            // vertical room than the ready cards in this horizontal list.
+            height: recommendations.any(
+              (outfit) => outfit['status'] == 'washing',
+            )
+                ? 236
+                : 204,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: recommendations.length,
@@ -268,6 +274,7 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
           child: _outfits.isEmpty
               ? const _NoOutfits()
               : ListView.separated(
+                  controller: scrollController,
                   padding: const EdgeInsets.only(bottom: 12),
                   itemCount: _outfits.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -364,10 +371,16 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .86,
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: .75,
+      minChildSize: .75,
+      maxChildSize: .95,
+      snap: true,
+      snapSizes: const [.75, .95],
+      shouldCloseOnMinExtent: true,
+      builder: (context, scrollController) => SafeArea(
+        top: false,
         child: Padding(
           padding: EdgeInsets.fromLTRB(18, 14, 18, 14 + bottomInset),
           child: Column(
@@ -412,7 +425,7 @@ class _OutfitPickerSheetState extends State<_OutfitPickerSheet> {
                 _PickerError(message: _error!, onRetry: _loadOutfits),
               ],
               const SizedBox(height: 12),
-              Expanded(child: _buildOutfitContent()),
+              Expanded(child: _buildOutfitContent(scrollController)),
               if (widget.currentOutfitId != null) ...[
                 const SizedBox(height: 8),
                 SizedBox(
