@@ -299,7 +299,7 @@ class _ClosetScreenState extends State<ClosetScreen> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: SafeArea(
-        top: false,
+        top: true,
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _errorMessage != null

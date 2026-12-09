@@ -227,7 +227,11 @@ class _ClosetItemDetailScreenState extends State<ClosetItemDetailScreen> {
       backgroundColor: AppColors.orangeLinen,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(64),
-        child: _buildDetailsHeader(),
+        child: SafeArea(
+          top: true,
+          bottom: false,
+          child: _buildDetailsHeader(),
+        ),
       ),
       body: SafeArea(
         top: false,
