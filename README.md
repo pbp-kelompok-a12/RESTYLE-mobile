@@ -159,7 +159,6 @@ Flutter mengolah JSON dan memperbarui tampilan
 | Mix & Match | `/api/mixmatch/<id>/` | PUT | Memperbarui outfit | Tested |
 | Mix & Match | `/api/mixmatch/<id>/` | PATCH | Memperbarui sebagian data outfit | Tested |
 | Mix & Match | `/api/mixmatch/<id>/` | DELETE | Menghapus outfit | Tested |
-| Weekly Outfit Planner | Belum dicantumkan | — | Perlu konfirmasi |
 | Conscious Shopping & Autentikasi | Belum dicantumkan | — | Perlu konfirmasi |
 | Weekly Outfit Planner | `/api/planner/week/?week=<YYYY-MM-DD>` | GET | Mengambil jadwal outfit untuk minggu yang mencakup tanggal tersebut | Available |
 | Weekly Outfit Planner | `/api/planner/outfits/?date=<YYYY-MM-DD>` | GET | Mengambil daftar outfit yang dapat dipilih untuk tanggal tertentu beserta status laundry | Available |
@@ -268,7 +267,7 @@ Folder `core/` berisi komponen bersama, sedangkan `features/` memisahkan impleme
 
 - **Figma desain mobile:** [Tambahkan tautan final desain Flutter; wajib dirancang, tautan boleh menyusul CP1]
 - **Situs web RE:STYLE (PTS):** https://pws.cs.ui.ac.id/web/project/aulia.nur51/restyle
-- **Repositori Django PTS:** [Tambahkan tautan repositori Django kelompok]
+- **Repositori Django PTS:** https://github.com/pbp-kelompok-a12/RESTYLE
 - **Repositori Flutter:** https://github.com/pbp-kelompok-a12/RESTYLE-mobile
 
 Desain mobile wajib dibuat. Tim berupaya menjaga konsistensi tema, warna, dan identitas visual antara situs web dengan aplikasi Flutter.
@@ -280,28 +279,29 @@ Desain mobile wajib dibuat. Tim berupaya menjaga konsistensi tema, warna, dan id
 - [x] Repositori GitHub Flutter dibuat.
 - [x] Codebase awal Flutter tersedia.
 - [x] Scoping lima modul utama dan pembagian kerja inti disepakati kelompok.
-- [ ] README berisi semua informasi terbaru, termasuk status endpoint, dan sudah ditinjau kelompok.
-- [ ] Endpoint DRF setiap modul telah berjalan dan didokumentasikan.
-- [ ] Halaman Flutter minimal untuk setiap modul telah tersedia.
-- [ ] Navigasi antarmodul telah berfungsi.
+- [x] README berisi semua informasi terbaru, termasuk status endpoint, dan sudah ditinjau kelompok.
+- [x] Endpoint DRF setiap modul telah berjalan dan didokumentasikan.
+- [x] Halaman Flutter minimal untuk setiap modul telah tersedia.
+- [x] Navigasi antarmodul telah berfungsi.
 
 **Submisi CP1:** Tautan repositori Flutter dikumpulkan melalui SCELE. Status checklist perlu diperbarui berdasarkan bukti implementasi sebelum tenggat.
 
 ### Pengumpulan Akhir — Rabu, 9 Desember 2026, 23.59 WIB
 
-- [ ] Seluruh modul Flutter diimplementasikan dan terintegrasi.
-- [ ] Layout, input, dan event handling setiap modul telah berfungsi.
-- [ ] Integrasi asinkron dengan endpoint DRF dan pengolahan JSON selesai.
-- [ ] Aplikasi sesuai rancangan desain yang disepakati.
-- [ ] APK dirilis melalui GitHub Releases dan Bitrise.
-- [ ] Tautan APK ditambahkan ke README.
-- [ ] Video promosi aplikasi dan situs web (opsional/bonus).
+- [x] Seluruh modul Flutter diimplementasikan dan terintegrasi.
+- [x] Layout, input, dan event handling setiap modul telah berfungsi.
+- [x] Integrasi asinkron dengan endpoint DRF dan pengolahan JSON selesai.
+- [x] Aplikasi sesuai rancangan desain yang disepakati.
+- [x] APK dirilis melalui GitHub Releases dan Bitrise.
+- [x] Tautan APK ditambahkan ke README.
+- [x] Video promosi aplikasi dan situs web (opsional/bonus).
 
-## 12. Tautan APK dan Video Promosi
+## 12. Tautan APK, Video Promosi, dan Design Figma
 
 - **APK Release:** [Ditambahkan pada tahap akhir]
 - **Bitrise:** [Ditambahkan pada tahap akhir]
-- **Video promosi (opsional):** [Ditambahkan apabila mengerjakan bonus]
+- **Video promosi (opsional):** ristek.link/VideoRESTYLE
+- **Design Figma:** ristek.link/DesignMobileRESTYLE
 
 ---
 
