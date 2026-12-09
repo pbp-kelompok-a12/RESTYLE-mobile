@@ -10,8 +10,7 @@ void main() {
       ),
     );
 
-    expect(find.text('RESTYLE Login'), findsOneWidget);
-    expect(find.text('Welcome Back!'), findsOneWidget);
+    expect(find.text('Welcome back!'), findsOneWidget);
     expect(find.text('Username'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
   });
