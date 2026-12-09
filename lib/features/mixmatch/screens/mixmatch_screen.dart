@@ -1394,18 +1394,6 @@ class _MixMatchScreenState extends State<MixMatchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.orangeLinen,
-      appBar: AppBar(
-        title: const Text('Mix & Match'),
-        backgroundColor: AppColors.orangeLinen,
-        foregroundColor: AppColors.azureMartinique,
-        actions: [
-          IconButton(
-            onPressed: _loading ? null : () => _reload(showToast: true),
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
