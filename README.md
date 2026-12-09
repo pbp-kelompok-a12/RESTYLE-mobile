@@ -274,7 +274,7 @@ Folder `core/` berisi komponen bersama, sedangkan `features/` memisahkan impleme
 
 ## 10. Desain Aplikasi dan Referensi
 
-- **Figma desain mobile:** [Tambahkan tautan final desain Flutter; wajib dirancang, tautan boleh menyusul CP1]
+- **Figma desain mobile:** ristek.link/DesignMobileRESTYLE
 - **Situs web RE:STYLE (PTS):** https://pws.cs.ui.ac.id/web/project/aulia.nur51/restyle
 - **Repositori Django PTS:** https://github.com/pbp-kelompok-a12/RESTYLE
 - **Repositori Flutter:** https://github.com/pbp-kelompok-a12/RESTYLE-mobile
@@ -307,7 +307,7 @@ Desain mobile wajib dibuat. Tim berupaya menjaga konsistensi tema, warna, dan id
 
 ## 12. Tautan APK, Video Promosi, dan Design Figma
 
-- **APK Release:** [Ditambahkan pada tahap akhir]
+- **APK Release:** https://github.com/pbp-kelompok-a12/RESTYLE-mobile/releases/tag/v1.0.4 
 - **Bitrise:** https://app.bitrise.io/app/a304279f-693b-4f1b-a965-7d4c2e3830a5/installable-artifacts/784422d545908583/public-install-page/51ccc7aab1cb6e53a34b75c347fe9a96 
 - **Video promosi (opsional):** ristek.link/VideoRESTYLE
 - **Design Figma:** ristek.link/DesignMobileRESTYLE
